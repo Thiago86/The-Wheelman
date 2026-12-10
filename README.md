@@ -15,6 +15,18 @@ Static recompilation of the iOS game **Driver** (v1.1.1 / 2.2.1, ARMv6 Mach-O) i
 - Background music pre-decoding (no stutter when changing radio tracks).
 - Launcher language: **Português / English**.
 
+## Device compatibility
+
+**Tested:** one Samsung phone with Snapdragon/**Adreno 830** GPU (recent Android). Nothing else has been tested yet, so the minimum below is an **estimate**, not a guarantee.
+
+| | Requirement |
+|---|---|
+| **Minimum (estimated, untested)** | 64-bit ARM phone (`arm64-v8a`), Android 7.0+ (API 24, the app's declared minimum), OpenGL ES 1.1 support, ~3 GB RAM, ~2 GB free storage (≈600 MB game data + up to ≈800 MB music cache). Use resolution **Original or 2x**. |
+| **Recommended** | Snapdragon 7-series / Dimensity 7000+ class or better, 4+ GB RAM. Resolution up to **4x**. |
+| **Maximum** | No upper limit known. Flagship devices (like the tested Adreno 830) handle up to **8x (~4K)**; new Android versions should work, but report any problem. |
+
+Not supported: 32-bit-only devices (ARMv7), x86 phones/tablets, and Android versions below 7.0. The game is a 2009 iPhone title, so the CPU load is low; the GPU is what limits the internal resolution setting. If you test on another device, please open an issue with the model and result.
+
 ## Quick start
 1. **Step 1 – lift the game (Windows):** double-click `build_windows.bat` (or drag your `Driver.ipa` onto it). It installs Python, LLVM and MinGW through `winget`, extracts the IPA, runs the lifter and compiles the generated C. On Linux/macOS: `./build.sh Driver.ipa -o saida`.
 2. **Step 2 – build the APK:** install Android Studio (SDK + NDK + CMake 3.22) and JDK 17, then:
@@ -53,6 +65,18 @@ Recompilação estática do jogo **Driver** para iOS (v1.1.1 / 2.2.1, Mach-O ARM
 - Modo imersivo (barras de navegação recolhidas) e ícone do jogo como ícone do app.
 - Músicas do rádio pré-decodificadas (sem travadas na troca de faixa).
 - Menu em **Português / English**.
+
+### Compatibilidade de aparelhos
+
+**Testado:** um celular Samsung com GPU **Adreno 830** (Android recente). Nada além disso foi testado, então o mínimo abaixo é uma **estimativa**, não uma garantia.
+
+| | Requisito |
+|---|---|
+| **Mínimo (estimado, não testado)** | Celular ARM de 64 bits (`arm64-v8a`), Android 7.0+ (API 24, o mínimo declarado no app), suporte a OpenGL ES 1.1, ~3 GB de RAM, ~2 GB livres (≈600 MB de dados do jogo + até ≈800 MB de cache de músicas). Use resolução **Original ou 2x**. |
+| **Recomendado** | Classe Snapdragon série 7 / Dimensity 7000 ou melhor, 4+ GB de RAM. Resolução até **4x**. |
+| **Máximo** | Sem limite superior conhecido. Aparelhos topo de linha (como o Adreno 830 testado) aguentam até **8x (~4K)**; versões novas do Android devem funcionar, mas avise se houver problema. |
+
+Não suportado: aparelhos só de 32 bits (ARMv7), celulares/tablets x86 e Android abaixo da 7.0. O jogo é um título de iPhone de 2009, então a CPU não pesa; quem limita a resolução interna é a GPU. Se testar em outro aparelho, abra uma issue com o modelo e o resultado.
 
 ### Como usar
 1. **Fase 1 (Windows):** dê duplo clique em `build_windows.bat` (ou arraste o `Driver.ipa` sobre ele). Linux/macOS: `./build.sh Driver.ipa -o saida`.
