@@ -1,0 +1,7 @@
+__pycache__/
+build/
+saida/
+.cache/
+*.ipa
+Driver.app/
+*.apk
