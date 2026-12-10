@@ -1,5 +1,7 @@
 # Driver (iOS 1.1.1 / 2.2.1) -> Android: recompilação estática
 
+🇬🇧 English: [README.en.md](README.en.md)
+
 Estado: **fase 1 concluída (lifter ARM→C validado)**. Ainda não há APK.
 
 ## Uso (fase 1 automatizada)
