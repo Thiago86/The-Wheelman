@@ -96,7 +96,7 @@ public class LauncherActivity extends Activity {
 
     private TextView status, title;
     private ProgressBar bar;
-    private Button pick, play, screen, res;
+    private Button pick, play, screen, res, resetBtn;
     private int upi;
     private static final int[] UPS = {1, 2, 3, 4, 6, 8};
     private static final String[] UPN = {"Resolução: Original (480x320)", "Resolução: 2x (960x640)", "Resolução: 3x (1440x960)", "Resolução: 4x (1920x1280)", "Resolução: 6x (2880x1920)", "Resolução: 8x (3840x2560 ~4K)"};
@@ -121,6 +121,7 @@ public class LauncherActivity extends Activity {
         screen.setText(modeName(mode));
         res.setText(upn(upi));
         lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
+        resetBtn.setText(t("Redefinir opções do jogo (idioma)", "Reset game options (language)"));
         refresh();
     }
     private int mode;
@@ -219,6 +220,15 @@ public class LauncherActivity extends Activity {
         res.setText(upn(upi));
         res.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { upi = (upi + 1) % UPS.length; saveUp(); res.setText(upn(upi)); } });
         root.addView(res, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        resetBtn = new Button(this);
+        resetBtn.setText(t("Redefinir opções do jogo (idioma)", "Reset game options (language)"));
+        resetBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            File c = new File(new File(getExternalFilesDir(null), "Documents"), "config.dat");
+            boolean ok = !c.exists() || c.delete();
+            android.widget.Toast.makeText(LauncherActivity.this, ok ? t("Pronto: o jogo vai perguntar o idioma na próxima vez.", "Done: the game will ask for the language next time.") : t("Não foi possível apagar.", "Could not delete."), android.widget.Toast.LENGTH_LONG).show();
+        } });
+        root.addView(resetBtn, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         lang = new Button(this);
         lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
