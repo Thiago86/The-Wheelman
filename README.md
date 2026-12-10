@@ -1,6 +1,69 @@
-# Driver (iOS 1.1.1 / 2.2.1) -> Android: recompilação estática
+# The Wheelman — Driver (iOS) → Android
 
-🇬🇧 English: [README.en.md](README.en.md)
+## 🇬🇧 English
+
+Static recompilation of the iOS game **Driver** (v1.1.1 / 2.2.1, ARMv6 Mach-O) into native C, with a runtime that lets it run on Windows/Linux (for testing) and as a native **Android** app (arm64-v8a). The lifter translates the ARM/VFP code to C; the runtime emulates the iOS pieces the game needs (Objective-C runtime, UIKit basics, OpenGL ES 1.x, OpenAL, AudioQueue, GameSwf menus).
+
+> **No game code or assets are included.** You need your own legitimate copy of the game (`Driver.ipa`). The C code is generated from your IPA.
+
+## Features (Android)
+- Launcher with **IPA picker**: select your `Driver.ipa` and the app extracts the game data by itself (~600 MB). No adb needed.
+- **Screen mode**: Original 3:2 (bars), Widescreen 16:9, Stretch (fill everything).
+- **Internal resolution**: Original (480x320) up to 8x (3840x2560, ~4K).
+- **Multitouch** (accelerate and steer at the same time), tilt steering via accelerometer.
+- Immersive mode (navigation bars hidden), game icon as app icon.
+- Background music pre-decoding (no stutter when changing radio tracks).
+- Launcher language: **Português / English**.
+
+## Quick start
+1. **Step 1 – lift the game (Windows):** double-click `build_windows.bat` (or drag your `Driver.ipa` onto it). It installs Python, LLVM and MinGW through `winget`, extracts the IPA, runs the lifter and compiles the generated C. On Linux/macOS: `./build.sh Driver.ipa -o saida`.
+2. **Step 2 – build the APK:** install Android Studio (SDK + NDK + CMake 3.22) and JDK 17, then:
+   ```
+   build_android.bat build --abi arm64-v8a
+   ```
+   The APK is produced in `saida\android\...\app-debug.apk`.
+3. Install the APK on your phone, open it, tap **Select Driver.ipa** (the same IPA used in step 1), then **PLAY**.
+
+Logs: `adb logcat -s driver`. To enable traces create `env.txt` in `/sdcard/Android/data/com.driver.recomp/files/` with `KEY=VALUE` lines (e.g. `DRIVER_TRACE_IO=1`).
+
+## Repository layout
+- `tools/` – ARM→C lifter (`lift.py`), loader data generator, build scripts, Android project generator (`android.py`).
+- `runtime/` – guest memory, Mach-O loader, ObjC runtime, libc/C++/GL/audio/video shims, desktop and Android display backends.
+- `test/` – lifter report and differential test harness.
+
+## Status
+Playable on Android: intro videos, menus, races, sound and music work. Known open items: car-unlock cheat, steering axis tuning, some physics oddities. Android code could not be tested in the author's sandbox, so fixes are validated on real devices.
+
+## Legal
+Use only with your own legitimate copy of the game. This project is not affiliated with, or endorsed by, the original developers or publishers.
+
+---
+
+## 🇧🇷 Português
+
+Recompilação estática do jogo **Driver** para iOS (v1.1.1 / 2.2.1, Mach-O ARMv6) para C nativo, com um runtime que roda no Windows/Linux (testes) e como app **Android** nativo (arm64-v8a).
+
+> **Nenhum código ou arquivo do jogo está incluído.** É preciso ter a sua cópia legítima do jogo (`Driver.ipa`).
+
+### Recursos (Android)
+- Inicializador com **seletor de IPA**: instala os dados do jogo sozinho (~600 MB), sem adb.
+- **Modo de tela**: Original 3:2 (barras), Widescreen 16:9, Esticar (preencher tudo).
+- **Resolução interna**: de Original (480x320) até 8x (3840x2560, ~4K).
+- **Multitouch** (acelerar e virar ao mesmo tempo) e direção por inclinação.
+- Modo imersivo (barras de navegação recolhidas) e ícone do jogo como ícone do app.
+- Músicas do rádio pré-decodificadas (sem travadas na troca de faixa).
+- Menu em **Português / English**.
+
+### Como usar
+1. **Fase 1 (Windows):** dê duplo clique em `build_windows.bat` (ou arraste o `Driver.ipa` sobre ele). Linux/macOS: `./build.sh Driver.ipa -o saida`.
+2. **Gerar o APK:** instale Android Studio (SDK + NDK + CMake 3.22) e JDK 17 e rode `build_android.bat build --abi arm64-v8a`.
+3. Instale o APK, abra o app, toque em **Selecionar Driver.ipa** (o mesmo da fase 1) e depois **JOGAR**.
+
+Veja a documentação técnica detalhada mais abaixo.
+
+---
+
+## Documentação técnica detalhada (Português)
 
 Estado: **fase 1 concluída (lifter ARM→C validado)**. Ainda não há APK.
 
