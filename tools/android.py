@@ -241,7 +241,11 @@ public class LauncherActivity extends Activity {
         play.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startGame(); } });
         root.addView(play, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        setContentView(root);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Color.rgb(18, 18, 18));
+        sv.addView(root, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(sv);
         refresh();
     }
 
