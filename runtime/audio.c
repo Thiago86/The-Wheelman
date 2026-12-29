@@ -393,18 +393,32 @@ SHIM(_AudioQueueAddPropertyListener) { RET(0); }
 /* arquivos de musica: o .m4a e decodificado para PCM bruto (cache) e servido como PCM linear */
 typedef struct { int used; FILE *f; long frames; } AFile;
 static AFile afile[16];
-static pthread_mutex_t dmu = PTHREAD_MUTEX_INITIALIZER;   /* uma decodificacao por vez (pre-aquecimento x pedido do jogo) */
+static pthread_mutex_t dmu = PTHREAD_MUTEX_INITIALIZER;   /* protege a tabela de decodificacoes em andamento */
+static pthread_cond_t dcv = PTHREAD_COND_INITIALIZER;
+static char dbusy[8][512];                                   /* arquivos sendo decodificados agora (cada um por uma thread so) */
 static int decode_music(const char *src, char *pcm_out, size_t cap) {
   /* destino: <dir>/../Documents/audio_cache/<nome>.pcm */
   const char *base = strrchr(src, '/'); base = base ? base + 1 : src;
   char name[256]; snprintf(name, sizeof name, "%s", base); char *dot = strrchr(name, '.'); if (dot) *dot = 0;
   snprintf(pcm_out, cap, "../Documents/audio_cache/%s.pcm", name);
+  /* arquivos DIFERENTES decodificam em paralelo (o jogo nunca espera o pre-aquecimento de outra faixa);
+     o MESMO arquivo e decodificado por uma thread so, as outras esperam o resultado */
   pthread_mutex_lock(&dmu);
+  for (int again = 1; again;) {
+    again = 0;
+    for (int i = 0; i < 8; i++) if (!strcmp(dbusy[i], pcm_out)) { pthread_cond_wait(&dcv, &dmu); again = 1; break; }
+  }
   FILE *t = fopen(pcm_out, "rb");
   if (t) { fseek(t, 0, SEEK_END); long sz = ftell(t); fclose(t); if (sz > 4096) { pthread_mutex_unlock(&dmu); return 1; } remove(pcm_out); }   /* cache vazio/parcial: decodifica de novo */
+  int slot = -1; for (int i = 0; i < 8; i++) if (!dbusy[i][0]) { slot = i; break; }
+  if (slot >= 0) snprintf(dbusy[slot], sizeof dbusy[slot], "%s", pcm_out);
+  pthread_mutex_unlock(&dmu);
   extern int audio_decode_file(const char *src, const char *dst_pcm);
-  int r = audio_decode_file(src, pcm_out);
-  pthread_mutex_unlock(&dmu); return r;
+  char tmp[560]; snprintf(tmp, sizeof tmp, "%s.tmp", pcm_out);   /* grava num temporario e renomeia: ninguem le arquivo pela metade */
+  int r = audio_decode_file(src, tmp);
+  if (r) rename(tmp, pcm_out); else remove(tmp);
+  pthread_mutex_lock(&dmu); if (slot >= 0) dbusy[slot][0] = 0; pthread_cond_broadcast(&dcv); pthread_mutex_unlock(&dmu);
+  return r;
 }
 #ifdef RT_ANDROID
 /* decodifica as musicas do radio em segundo plano logo no inicio: assim a troca de faixa nao trava esperando a decodificacao */
