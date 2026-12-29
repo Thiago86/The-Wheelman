@@ -94,39 +94,41 @@ public class LauncherActivity extends Activity {
     static final long EXPECTED = __EXPECTED__L;   /* tamanho do binario "Driver" usado na recompilacao (0 = nao verificar) */
     static final int REQ_PICK = 42;
 
-    private TextView status, title;
+    static final int REQ_EXPORT = 43, REQ_IMPORT = 44;
+    static final int YEL = Color.rgb(249, 180, 20), BLU = Color.rgb(111, 184, 230);
+    private TextView status;
     private ProgressBar bar;
-    private Button pick, play, screen, res, resetBtn, logBtn;
-    private int upi;
+    private LinearLayout sbox;
+    private TextView pick, play, screenVal, resVal, screenLbl, resLbl, expBtn, impBtn, logBtn;
+    private final TextView[] langBtn = new TextView[3];
+    private int upi, mode, L;   /* L: 0 = EN, 1 = BR (portugues), 2 = ES */
     private static final int[] UPS = {1, 2, 3, 4, 6, 8};
-    private static final String[] UPN = {"Resolução: Original (480x320)", "Resolução: 2x (960x640)", "Resolução: 3x (1440x960)", "Resolução: 4x (1920x1280)", "Resolução: 6x (2880x1920)", "Resolução: 8x (3840x2560 ~4K)"};
-    private static final String[] UPN_EN = {"Resolution: Original (480x320)", "Resolution: 2x (960x640)", "Resolution: 3x (1440x960)", "Resolution: 4x (1920x1280)", "Resolution: 6x (2880x1920)", "Resolution: 8x (3840x2560 ~4K)"};
-    private static final String[] MODES_EN = {"Screen: Original 3:2 (bars)", "Screen: Widescreen 16:9", "Screen: Stretch (fill all)"};
-    private boolean en;
-    private Button lang;
-    private String t(String pt, String e) { return en ? e : pt; }
-    private String upn(int i) { return en ? UPN_EN[i] : UPN[i]; }
-    private String modeName(int i) { return en ? MODES_EN[i] : MODES[i]; }
+    private static final String[] UPV = {"1x (original)", "2x", "3x", "4x", "6x", "8x (~4K)"};
+    private static final String[][] MODEN = {{"Original 3:2", "Original 3:2", "Original 3:2"}, {"Widescreen 16:9", "Widescreen 16:9", "Panorámica 16:9"}, {"Esticar", "Stretch", "Estirar"}};
+    private String t(String pt, String e) { return t(pt, e, e); }
+    private String t(String pt, String e, String es) { return L == 1 ? pt : L == 2 ? es : e; }
+    private String modeName(int i) { return t(MODEN[i][0], MODEN[i][1], MODEN[i][2]); }
     private File langFile() { return new File(getExternalFilesDir(null), "lang.txt"); }
     private void loadLang() {
-        try { java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(langFile())); en = "en".equals(r.readLine().trim()); r.close(); }
-        catch (Exception e) { en = java.util.Locale.getDefault().getLanguage().equals("en"); }
+        try { java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(langFile())); String s = r.readLine().trim(); r.close(); L = "pt".equals(s) ? 1 : "es".equals(s) ? 2 : 0; }
+        catch (Exception e) { String lg = java.util.Locale.getDefault().getLanguage(); L = lg.equals("pt") ? 1 : lg.equals("es") ? 2 : 0; }
     }
     private void saveLang() {
-        try { FileOutputStream o = new FileOutputStream(langFile()); o.write((en ? "en" : "pt").getBytes()); o.close(); } catch (Exception e) { /* ignora */ }
+        try { FileOutputStream o = new FileOutputStream(langFile()); o.write((L == 1 ? "pt" : L == 2 ? "es" : "en").getBytes()); o.close(); } catch (Exception e) { /* ignora */ }
     }
     private void applyLang() {
-        title.setText(t("DRIVER (recompilado)", "DRIVER (recompiled)"));
-        play.setText(t("JOGAR", "PLAY"));
-        screen.setText(modeName(mode));
-        res.setText(upn(upi));
-        lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
-        resetBtn.setText(t("Redefinir opções do jogo (idioma)", "Reset game options (language)"));
-        logBtn.setText(t("Compartilhar log do jogo", "Share game log"));
+        for (int i = 0; i < 3; i++) langBtn[i].setTextColor(i == L ? YEL : Color.WHITE);
+        play.setText(t("JOGAR", "PLAY", "JUGAR"));
+        pick.setText(t("Escolher IPA do Driver", "Choose Driver IPA", "Elegir IPA de Driver"));
+        screenLbl.setText(t("TELA", "SCREEN", "PANTALLA"));
+        screenVal.setText(modeName(mode));
+        resLbl.setText(t("RESOLUÇÃO", "RESOLUTION", "RESOLUCIÓN"));
+        resVal.setText(UPV[upi]);
+        expBtn.setText(t("Exportar save", "Export save", "Exportar partida"));
+        impBtn.setText(t("Importar save", "Import save", "Importar partida"));
+        logBtn.setText(t("Compartilhar log", "Share log", "Compartir registro"));
         refresh();
     }
-    private int mode;
-    private static final String[] MODES = {"Tela: Original 3:2 (barras)", "Tela: Widescreen 16:9", "Tela: Esticar (preencher tudo)"};
     private volatile boolean busy;
 
     private File appDir() { return new File(getExternalFilesDir(null), "Driver.app"); }
@@ -178,7 +180,7 @@ public class LauncherActivity extends Activity {
 
     private void shareLog() {
         File f = new File(getExternalFilesDir(null), "driver_log.txt");
-        if (!f.exists()) { android.widget.Toast.makeText(this, t("Ainda não há log: abra o jogo primeiro.", "No log yet: run the game first."), android.widget.Toast.LENGTH_LONG).show(); return; }
+        if (!f.exists()) { android.widget.Toast.makeText(this, t("Ainda não há log: abra o jogo primeiro.", "No log yet: run the game first.", "Aún no hay registro: abre el juego primero."), android.widget.Toast.LENGTH_LONG).show(); return; }
         try {
             java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
             long n = Math.min(r.length(), 120000L);
@@ -190,7 +192,7 @@ public class LauncherActivity extends Activity {
             i.setType("text/plain");
             i.putExtra(Intent.EXTRA_SUBJECT, "The Wheelman log");
             i.putExtra(Intent.EXTRA_TEXT, new String(b, "UTF-8"));
-            startActivity(Intent.createChooser(i, t("Compartilhar log", "Share log")));
+            startActivity(Intent.createChooser(i, t("Compartilhar log", "Share log", "Compartir registro")));
         } catch (Exception e) {
             android.widget.Toast.makeText(this, "Erro/Error: " + e, android.widget.Toast.LENGTH_LONG).show();
         }
@@ -198,93 +200,229 @@ public class LauncherActivity extends Activity {
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
+    private TextView tv(float sp, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setTextSize(sp);
+        v.setTextColor(color);
+        v.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+        v.setShadowLayer(dp(5), 0, dp(1), Color.BLACK);
+        v.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        return v;
+    }
+
+    private TextView action(float sp, int color, boolean bold, View.OnClickListener l) {
+        TextView v = tv(sp, color, bold);
+        v.setMinHeight(dp(48));
+        v.setPadding(dp(10), 0, dp(10), 0);
+        v.setClickable(true);
+        v.setOnClickListener(l);
+        return v;
+    }
+
+    private LinearLayout selector(TextView lbl, TextView val, View.OnClickListener prev, View.OnClickListener next) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        r.addView(lbl);
+        TextView a = action(24, YEL, true, prev);
+        a.setText("\u25C4");
+        a.setGravity(Gravity.CENTER);
+        a.setMinWidth(dp(44));
+        r.addView(a);
+        val.setGravity(Gravity.CENTER);
+        r.addView(val, new LinearLayout.LayoutParams(dp(150), LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView c = action(24, YEL, true, next);
+        c.setText("\u25BA");
+        c.setGravity(Gravity.CENTER);
+        c.setMinWidth(dp(44));
+        r.addView(c);
+        return r;
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Color.rgb(18, 18, 18));
-        root.setPadding(dp(24), dp(16), dp(24), dp(16));
-
         loadLang();
-        title = new TextView(this);
-        title.setText(t("DRIVER (recompilado)", "DRIVER (recompiled)"));
-        title.setTextColor(Color.rgb(255, 190, 40));
-        title.setTextSize(26);
-        title.setGravity(Gravity.CENTER);
-        root.addView(title);
-
-        status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(15);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, dp(12), 0, dp(12));
-        root.addView(status);
-
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setVisibility(View.GONE);
-        root.addView(bar, new LinearLayout.LayoutParams(dp(360), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        pick = new Button(this);
-        pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickIpa(); } });
-        root.addView(pick, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        screen = new Button(this);
         loadMode();
-        screen.setText(modeName(mode));
-        screen.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { mode = (mode + 1) % 3; saveMode(); screen.setText(modeName(mode)); } });
-        root.addView(screen, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        res = new Button(this);
         loadUp();
-        res.setText(upn(upi));
-        res.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { upi = (upi + 1) % UPS.length; saveUp(); res.setText(upn(upi)); } });
-        root.addView(res, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        resetBtn = new Button(this);
-        resetBtn.setText(t("Redefinir opções do jogo (idioma)", "Reset game options (language)"));
-        resetBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            File c = new File(new File(getExternalFilesDir(null), "Documents"), "config.dat");
-            boolean ok = !c.exists() || c.delete();
-            android.widget.Toast.makeText(LauncherActivity.this, ok ? t("Pronto: o jogo vai perguntar o idioma na próxima vez.", "Done: the game will ask for the language next time.") : t("Não foi possível apagar.", "Could not delete."), android.widget.Toast.LENGTH_LONG).show();
-        } });
-        root.addView(resetBtn, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        logBtn = new Button(this);
-        logBtn.setText(t("Compartilhar log do jogo", "Share game log"));
-        logBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { shareLog(); } });
-        root.addView(logBtn, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        lang = new Button(this);
-        lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
-        lang.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { en = !en; saveLang(); applyLang(); } });
-        root.addView(lang, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        play = new Button(this);
-        play.setText(t("JOGAR", "PLAY"));
-        play.setTextSize(20);
-        play.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startGame(); } });
-        root.addView(play, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        android.widget.ImageView bg = new android.widget.ImageView(this);
+        bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        bg.setImageResource(R.drawable.cover);
+        root.addView(bg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(this);
+        shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0x00000000, 0xB0000000}));
+        root.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.rgb(18, 18, 18));
-        sv.addView(root, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
-        setContentView(sv);
-        refresh();
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.END | Gravity.BOTTOM);
+        col.setPadding(dp(16), dp(64), dp(28), dp(14));
+
+        play = action(44, YEL, true, new View.OnClickListener() { public void onClick(View v) { startGame(); } });
+        play.setLetterSpacing(0.08f);
+        play.setMinHeight(dp(64));
+        col.addView(play);
+        pick = action(22, YEL, true, new View.OnClickListener() { public void onClick(View v) { pickIpa(); } });
+        col.addView(pick);
+
+        screenLbl = tv(14, BLU, true);
+        screenVal = tv(22, Color.WHITE, true);
+        col.addView(selector(screenLbl, screenVal,
+            new View.OnClickListener() { public void onClick(View v) { mode = (mode + 2) % 3; saveMode(); screenVal.setText(modeName(mode)); } },
+            new View.OnClickListener() { public void onClick(View v) { mode = (mode + 1) % 3; saveMode(); screenVal.setText(modeName(mode)); } }));
+        resLbl = tv(14, BLU, true);
+        resVal = tv(22, Color.WHITE, true);
+        col.addView(selector(resLbl, resVal,
+            new View.OnClickListener() { public void onClick(View v) { upi = (upi + UPS.length - 1) % UPS.length; saveUp(); resVal.setText(UPV[upi]); } },
+            new View.OnClickListener() { public void onClick(View v) { upi = (upi + 1) % UPS.length; saveUp(); resVal.setText(UPV[upi]); } }));
+
+        LinearLayout sv2 = new LinearLayout(this);
+        sv2.setOrientation(LinearLayout.HORIZONTAL);
+        sv2.setGravity(Gravity.END);
+        expBtn = action(19, Color.WHITE, true, new View.OnClickListener() { public void onClick(View v) { exportSave(); } });
+        impBtn = action(19, Color.WHITE, true, new View.OnClickListener() { public void onClick(View v) { importSave(); } });
+        sv2.addView(expBtn);
+        sv2.addView(impBtn);
+        col.addView(sv2);
+        logBtn = action(17, Color.rgb(212, 216, 224), false, new View.OnClickListener() { public void onClick(View v) { shareLog(); } });
+        col.addView(logBtn);
+        sv.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        root.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout langs = new LinearLayout(this);
+        langs.setOrientation(LinearLayout.HORIZONTAL);
+        String[] codes = {"EN", "BR", "ES"};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            langBtn[i] = action(22, Color.WHITE, true, new View.OnClickListener() { public void onClick(View v) { L = k; saveLang(); applyLang(); } });
+            langBtn[i].setText(codes[i]);
+            langBtn[i].setGravity(Gravity.CENTER);
+            langBtn[i].setMinWidth(dp(52));
+            langs.addView(langBtn[i]);
+        }
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        lp.setMargins(dp(16), dp(10), 0, 0);
+        root.addView(langs, lp);
+
+        sbox = new LinearLayout(this);
+        sbox.setOrientation(LinearLayout.VERTICAL);
+        status = tv(15, Color.WHITE, false);
+        status.setGravity(Gravity.START);
+        sbox.addView(status);
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        bar.setVisibility(View.GONE);
+        sbox.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        android.widget.FrameLayout.LayoutParams sp = new android.widget.FrameLayout.LayoutParams(dp(340), -2, Gravity.BOTTOM | Gravity.START);
+        sp.setMargins(dp(20), 0, 0, dp(16));
+        root.addView(sbox, sp);
+
+        setContentView(root);
+        applyLang();
     }
 
     private void refresh() {
         boolean r = ready();
-        pick.setText(r ? t("Escolher outro Driver.ipa", "Choose another Driver.ipa") : t("Selecionar Driver.ipa", "Select Driver.ipa"));
-        pick.setEnabled(!busy);
         play.setEnabled(r && !busy);
+        play.setAlpha(r && !busy ? 1f : 0.4f);
+        pick.setEnabled(!busy);
+        pick.setAlpha(busy ? 0.4f : 1f);
         if (!busy) {
-            status.setText(r ? t("Pronto! Toque em JOGAR.\n(Para trocar os dados, selecione o IPA de novo.)", "Ready! Tap PLAY.\n(To replace the data, select the IPA again.)")
-                             : t("Selecione o arquivo Driver.ipa (iOS) para instalar os dados do jogo.\nA descompactacao e automatica (~600 MB).", "Select the Driver.ipa (iOS) file to install the game data.\nExtraction is automatic (~600 MB)."));
+            status.setText(t("Selecione o Driver.ipa (iOS) para instalar os dados do jogo.\nA descompactação é automática (~600 MB).",
+                             "Select the Driver.ipa (iOS) file to install the game data.\nExtraction is automatic (~600 MB).",
+                             "Elige el Driver.ipa (iOS) para instalar los datos del juego.\nLa descompresión es automática (~600 MB)."));
+            sbox.setVisibility(r ? View.GONE : View.VISIBLE);
             bar.setVisibility(View.GONE);
         }
+    }
+
+    private void toast(final String m) {
+        runOnUiThread(new Runnable() { public void run() { android.widget.Toast.makeText(LauncherActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } });
+    }
+
+    private File docsDir() { return new File(getExternalFilesDir(null), "Documents"); }
+
+    private void exportSave() {
+        File d = docsDir();
+        if (!d.isDirectory() || d.list() == null || d.list().length == 0) { toast(t("Ainda não há save: jogue primeiro.", "No save yet: play first.", "Aún no hay partida: juega primero.")); return; }
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.putExtra(Intent.EXTRA_TITLE, "TheWheelman-save-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".zip");
+        startActivityForResult(i, REQ_EXPORT);
+    }
+
+    private void importSave() {
+        new android.app.AlertDialog.Builder(this)
+            .setMessage(t("Importar substitui os saves atuais do jogo. Continuar?", "Importing replaces the current game saves. Continue?", "Importar reemplaza las partidas actuales del juego. ¿Continuar?"))
+            .setPositiveButton(android.R.string.ok, new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                startActivityForResult(i, REQ_IMPORT);
+            } })
+            .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private int addTree(java.util.zip.ZipOutputStream z, File f, String name) throws IOException {
+        if (f.getName().equals("audio_cache") || f.getName().endsWith(".tmp")) return 0;
+        if (f.isDirectory()) {
+            int n = 0;
+            File[] k = f.listFiles();
+            if (k != null) for (File x : k) n += addTree(z, x, name + "/" + x.getName());
+            return n;
+        }
+        z.putNextEntry(new java.util.zip.ZipEntry(name));
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        byte[] buf = new byte[65536];
+        int r;
+        while ((r = in.read(buf)) > 0) z.write(buf, 0, r);
+        in.close();
+        z.closeEntry();
+        return 1;
+    }
+
+    private void doExport(final Uri u) {
+        new Thread(new Runnable() { public void run() {
+            try {
+                java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(getContentResolver().openOutputStream(u)));
+                int n = addTree(z, docsDir(), "Documents");
+                z.close();
+                toast(t("Save exportado (", "Save exported (", "Partida exportada (") + n + t(" arquivos).", " files).", " archivos)."));
+            } catch (Throwable e) { toast(t("Erro ao exportar: ", "Export error: ", "Error al exportar: ") + e); }
+        } }).start();
+    }
+
+    private void doImport(final Uri u) {
+        new Thread(new Runnable() { public void run() {
+            try {
+                File base = getExternalFilesDir(null);
+                String root = base.getCanonicalPath() + "/Documents/";
+                ZipInputStream z = new ZipInputStream(new BufferedInputStream(getContentResolver().openInputStream(u)));
+                java.util.zip.ZipEntry e;
+                int n = 0;
+                byte[] buf = new byte[65536];
+                while ((e = z.getNextEntry()) != null) {
+                    String nm = e.getName();
+                    if (e.isDirectory() || !nm.startsWith("Documents/") || nm.contains("audio_cache")) continue;
+                    File out = new File(base, nm);
+                    if (!out.getCanonicalPath().startsWith(root)) continue;
+                    out.getParentFile().mkdirs();
+                    FileOutputStream fo = new FileOutputStream(out);
+                    int r;
+                    while ((r = z.read(buf)) > 0) fo.write(buf, 0, r);
+                    fo.close();
+                    n++;
+                }
+                z.close();
+                if (n == 0) toast(t("Esse arquivo não parece um save do The Wheelman.", "That file does not look like a The Wheelman save.", "Ese archivo no parece una partida de The Wheelman."));
+                else toast(t("Save importado (", "Save imported (", "Partida importada (") + n + t(" arquivos).", " files).", " archivos)."));
+            } catch (Throwable e) { toast(t("Erro ao importar: ", "Import error: ", "Error al importar: ") + e); }
+        } }).start();
     }
 
     private void pickIpa() {
@@ -296,14 +434,17 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_EXPORT && res == RESULT_OK && data != null && data.getData() != null) { doExport(data.getData()); return; }
+        if (req == REQ_IMPORT && res == RESULT_OK && data != null && data.getData() != null) { doImport(data.getData()); return; }
         if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) {
             final Uri u = data.getData();
             busy = true;
+            sbox.setVisibility(View.VISIBLE);
             bar.setVisibility(View.VISIBLE);
             bar.setProgress(0);
             pick.setEnabled(false);
             play.setEnabled(false);
-            status.setText(t("Descompactando...", "Extracting..."));
+            status.setText(t("Descompactando...", "Extracting...", "Descomprimiendo..."));
             new Thread(new Runnable() { public void run() { extract(u); } }).start();
         }
     }
@@ -379,7 +520,7 @@ public class LauncherActivity extends Activity {
                         long now = System.currentTimeMillis();
                         if (now - last > 300) {
                             last = now;
-                            ui(t("Descompactando... ", "Extracting... ") + files + t(" arquivos", " files"), total > 0 ? (int) (1000L * cnt.count / total) : -1);
+                            ui(t("Descompactando... ", "Extracting... ", "Descomprimiendo... ") + files + t(" arquivos", " files", " archivos"), total > 0 ? (int) (1000L * cnt.count / total) : -1);
                         }
                     }
                 } finally { fo.close(); }
@@ -401,7 +542,7 @@ public class LauncherActivity extends Activity {
             public void run() {
                 busy = false;
                 refresh();
-                if (fe != null) status.setText(t("Erro: ", "Error: ") + fe);
+                if (fe != null) { sbox.setVisibility(View.VISIBLE); status.setText(t("Erro: ", "Error: ", "Error: ") + fe); }
             }
         });
     }
@@ -467,6 +608,9 @@ android {
     write(os.path.join(out, 'app', 'src', 'main', 'java', 'com', 'driver', 'recomp', 'LauncherActivity.java'),
           JAVA_SRC.replace('__EXPECTED__', str(expected)))
     write(os.path.join(out, 'app', 'src', 'main', 'java', 'com', 'driver', 'recomp', 'GameActivity.java'), GAME_SRC)
+    cov = os.path.join(out, 'app', 'src', 'main', 'res', 'drawable-nodpi')
+    os.makedirs(cov, exist_ok=True)
+    shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'launcher_cover.jpg'), os.path.join(cov, 'cover.jpg'))
     icon_attr = ' android:icon="@mipmap/ic_launcher"' if make_icon(work, out) else ''
     write(os.path.join(out, 'app', 'src', 'main', 'AndroidManifest.xml'), '''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
