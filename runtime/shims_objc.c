@@ -58,7 +58,25 @@ static uint32_t make_set(uint32_t *ts, int n) {
   return set;
 }
 /* chamado pelo loop principal: ev 1=down 2=move 3=up (bits 8+ = id do dedo), (x,y) = pixels da janela 480x320 */
+static void touch_do(int ev, int wx, int wy);
+/* toque curto demais (down e up no mesmo quadro) e perdido por alguns jogos: segura o 'up' por >= 100 ms */
+#include <time.h>
+static double nowms(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }
+static double g_dn_ms[16]; static struct { int ev, wx, wy; double due; } g_pend[16]; static int g_pendn;
+void rt_touch_flush(void) {
+  double t = nowms(); int j = 0;
+  for (int i = 0; i < g_pendn; i++) { if (g_pend[i].due <= t) touch_do(g_pend[i].ev, g_pend[i].wx, g_pend[i].wy); else g_pend[j++] = g_pend[i]; }
+  g_pendn = j;
+}
 void rt_touch_event(int ev, int wx, int wy) {
+  int k = ((ev >> 8) % MAXT) & 15, e = ev & 0xff; double t = nowms();
+  if (e == 1) { for (int i = 0; i < g_pendn; ) { if ((((g_pend[i].ev >> 8) % MAXT) & 15) == k) { touch_do(g_pend[i].ev, g_pend[i].wx, g_pend[i].wy); g_pend[i] = g_pend[--g_pendn]; } else i++; } g_dn_ms[k] = t; touch_do(ev, wx, wy); return; }
+  int queued = 0; for (int i = 0; i < g_pendn; i++) if ((((g_pend[i].ev >> 8) % MAXT) & 15) == k) queued = 1;
+  if (e == 3 && t - g_dn_ms[k] < 100.0 && g_pendn < 16) { g_pend[g_pendn].ev = ev; g_pend[g_pendn].wx = wx; g_pend[g_pendn].wy = wy; g_pend[g_pendn++].due = g_dn_ms[k] + 100.0; return; }
+  if (queued) { if (e == 3 && g_pendn < 16) { g_pend[g_pendn].ev = ev; g_pend[g_pendn].wx = wx; g_pend[g_pendn].wy = wy; g_pend[g_pendn++].due = t; } return; }
+  touch_do(ev, wx, wy);
+}
+static void touch_do(int ev, int wx, int wy) {
   int id = (ev >> 8) % MAXT; ev &= 0xff;
   { extern int video_playing(void); extern void video_stop(void); if (video_playing()) { if (ev == 1) video_stop(); return; } }   /* toque pula o filme */
   if (!g_eaglview) return;
@@ -94,6 +112,7 @@ extern int disp_key(int k);
 #else
 static int disp_key(int k) { (void)k; return 0; }
 #endif
+void rt_touch_flush(void);
 /* chamado a cada tick (~60 Hz) pelo loop principal */
 void rt_accel_tick(void) {
   static double steer, thr; static uint32_t aobj;
@@ -242,7 +261,7 @@ SHIM(_UIApplicationMain) {   /* (argc, argv, principalClassName, delegateClassNa
     while (rt_max_frames == 0 || ticks < (unsigned long)rt_max_frames) {
       if (!disp_pump()) break;
       { extern int disp_poll_mouse(int *, int *, int *); int ev, mx, my; while (disp_poll_mouse(&ev, &mx, &my)) rt_touch_event(ev, mx, my); }
-      rt_sleep_ms(16); ticks++; acc += 0.016; { extern void rt_accel_tick(void); rt_accel_tick(); }
+      rt_touch_flush(); rt_sleep_ms(16); ticks++; acc += 0.016; { extern void rt_accel_tick(void); rt_accel_tick(); }
       { extern void rt_video_tick(void); rt_video_tick(); }
       { /* teste automatizado: DRIVER_TAPS="tick:x:y;tick:x:y" gera cliques */
         static const char *tp; static int init; if (!init) { init = 1; tp = getenv("DRIVER_TAPS"); }
