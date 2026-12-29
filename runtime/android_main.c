@@ -3,6 +3,7 @@
 #ifdef RT_ANDROID
 #include <android_native_app_glue.h>
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,10 +20,11 @@ extern struct android_app *g_android_app;
 extern int rt_host_main(int argc, char **argv);
 extern void disp_error_screen(float r, float g, float b, int seconds);
 
+static FILE *g_logf;   /* copia do log em <files>/driver_log.txt (para quem nao tem adb) */
 static void *log_thread(void *p) {
   int fd = (int)(intptr_t)p; char buf[2048], line[2048]; size_t n = 0; ssize_t r;
   while ((r = read(fd, buf, sizeof buf)) > 0) {
-    for (ssize_t i = 0; i < r; i++) { if (buf[i] == '\n' || n >= sizeof line - 1) { line[n] = 0; __android_log_write(ANDROID_LOG_INFO, "driver", line); n = 0; } else line[n++] = buf[i]; }
+    for (ssize_t i = 0; i < r; i++) { if (buf[i] == '\n' || n >= sizeof line - 1) { line[n] = 0; __android_log_write(ANDROID_LOG_INFO, "driver", line); if (g_logf) { fputs(line, g_logf); fputc(10, g_logf); fflush(g_logf); } n = 0; } else line[n++] = buf[i]; }
   }
   return 0;
 }
@@ -69,6 +71,9 @@ static void finish_and_wait(struct android_app *app) {
 
 void android_main(struct android_app *app) {
   g_android_app = app;
+  { const char *d = app->activity->externalDataPath; if (d) { char lp[1100]; snprintf(lp, sizeof lp, "%s/driver_log.txt", d); g_logf = fopen(lp, "w"); } }
+  if (g_logf) { char m[92] = "", a[92] = "", h[92] = "", b[92] = ""; __system_property_get("ro.product.model", m); __system_property_get("ro.build.version.release", a); __system_property_get("ro.hardware", h); __system_property_get("ro.product.board", b);
+    fprintf(g_logf, "[device] modelo=%s android=%s hardware=%s board=%s\n", m, a, h, b); fflush(g_logf); }
   int fds[2]; if (pipe(fds) == 0) { dup2(fds[1], 1); dup2(fds[1], 2); setvbuf(stderr, 0, _IOLBF, 0); setvbuf(stdout, 0, _IOLBF, 0);
     pthread_t t; pthread_create(&t, 0, log_thread, (void *)(intptr_t)fds[0]); }
   load_env(app->activity->externalDataPath);

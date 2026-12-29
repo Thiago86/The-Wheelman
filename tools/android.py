@@ -96,7 +96,7 @@ public class LauncherActivity extends Activity {
 
     private TextView status, title;
     private ProgressBar bar;
-    private Button pick, play, screen, res, resetBtn;
+    private Button pick, play, screen, res, resetBtn, logBtn;
     private int upi;
     private static final int[] UPS = {1, 2, 3, 4, 6, 8};
     private static final String[] UPN = {"Resolução: Original (480x320)", "Resolução: 2x (960x640)", "Resolução: 3x (1440x960)", "Resolução: 4x (1920x1280)", "Resolução: 6x (2880x1920)", "Resolução: 8x (3840x2560 ~4K)"};
@@ -122,6 +122,7 @@ public class LauncherActivity extends Activity {
         res.setText(upn(upi));
         lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
         resetBtn.setText(t("Redefinir opções do jogo (idioma)", "Reset game options (language)"));
+        logBtn.setText(t("Compartilhar log do jogo", "Share game log"));
         refresh();
     }
     private int mode;
@@ -173,6 +174,26 @@ public class LauncherActivity extends Activity {
             o.write(String.valueOf(UPS[upi]).getBytes());
             o.close();
         } catch (Exception e) { /* ignora */ }
+    }
+
+    private void shareLog() {
+        File f = new File(getExternalFilesDir(null), "driver_log.txt");
+        if (!f.exists()) { android.widget.Toast.makeText(this, t("Ainda não há log: abra o jogo primeiro.", "No log yet: run the game first."), android.widget.Toast.LENGTH_LONG).show(); return; }
+        try {
+            java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
+            long n = Math.min(r.length(), 120000L);
+            byte[] b = new byte[(int) n];
+            r.seek(r.length() - n);
+            r.readFully(b);
+            r.close();
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, "The Wheelman log");
+            i.putExtra(Intent.EXTRA_TEXT, new String(b, "UTF-8"));
+            startActivity(Intent.createChooser(i, t("Compartilhar log", "Share log")));
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Erro/Error: " + e, android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -229,6 +250,11 @@ public class LauncherActivity extends Activity {
             android.widget.Toast.makeText(LauncherActivity.this, ok ? t("Pronto: o jogo vai perguntar o idioma na próxima vez.", "Done: the game will ask for the language next time.") : t("Não foi possível apagar.", "Could not delete."), android.widget.Toast.LENGTH_LONG).show();
         } });
         root.addView(resetBtn, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        logBtn = new Button(this);
+        logBtn.setText(t("Compartilhar log do jogo", "Share game log"));
+        logBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { shareLog(); } });
+        root.addView(logBtn, new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         lang = new Button(this);
         lang.setText(t("Idioma: Português (toque p/ English)", "Language: English (tap for Português)"));
