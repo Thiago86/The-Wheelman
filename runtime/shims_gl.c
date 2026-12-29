@@ -24,7 +24,7 @@ static void gen(uint32_t n, uint32_t ptr) { for (uint32_t i = 0; i < n; i++) S32
 SIMPLE1(_glEnable, glEnable) SIMPLE1(_glDisable, glDisable) SIMPLE1(_glEnableClientState, glEnableClientState)
 SIMPLE1(_glDisableClientState, glDisableClientState) SIMPLE1(_glActiveTexture, glActiveTexture)
 SIMPLE1(_glClientActiveTexture, glClientActiveTexture) SIMPLE1(_glCullFace, glCullFace) SIMPLE1(_glFrontFace, glFrontFace)
-SIMPLE1(_glDepthFunc, glDepthFunc) SIMPLE1(_glMatrixMode, glMatrixMode) SIMPLE1(_glClear, glClear) SIMPLE1(_glShadeModel, glShadeModel)
+SIMPLE1(_glDepthFunc, glDepthFunc) SIMPLE1(_glClear, glClear) SIMPLE1(_glShadeModel, glShadeModel)
 SHIM(_glDepthMask) { GL(glDepthMask(ARG(0))); }
 SHIM(_glBindTexture) { GL(glBindTexture(ARG(0), ARG(1))); }
 SHIM(_glBlendFunc) { GL(glBlendFunc(ARG(0), ARG(1))); }
@@ -42,8 +42,12 @@ int rt_up = 1;   /* fator de resolucao interna (1 = original 480x320; Android le
 SHIM(_glLineWidth) { GL(glLineWidth(AFl(c, 0) * rt_up)); }
 SHIM(_glPointSize) { GL(glPointSize(AFl(c, 0) * rt_up)); }
 SHIM(_glLoadIdentity) { GL(glLoadIdentity()); }
-SHIM(_glPushMatrix) { GL(glPushMatrix()); }
-SHIM(_glPopMatrix) { GL(glPopMatrix()); }
+/* pilha de matrizes do JOGO (por modo): ignora pop sem push, que em algumas GPUs (PowerVR) gera GL_STACK_UNDERFLOW e derruba o driver */
+static unsigned g_mm = 0x1700; static int g_mdepth[3];
+static int mm_idx(void) { return g_mm == 0x1701 ? 1 : g_mm == 0x1702 ? 2 : 0; }
+SHIM(_glMatrixMode) { g_mm = (unsigned)ARG(0); GL(glMatrixMode(g_mm)); }
+SHIM(_glPushMatrix) { GL(glPushMatrix()); g_mdepth[mm_idx()]++; }
+SHIM(_glPopMatrix) { int i = mm_idx(); if (g_mdepth[i] <= 0) { static int w; if (w++ < 5) fprintf(stderr, "[gl] glPopMatrix sem push ignorado (modo 0x%x)\n", g_mm); return; } g_mdepth[i]--; GL(glPopMatrix()); }
 SHIM(_glLoadMatrixf) { GL(glLoadMatrixf((const GLfloat *)GP(ARG(0)))); }
 SHIM(_glMultMatrixf) { GL(glMultMatrixf((const GLfloat *)GP(ARG(0)))); }
 SHIM(_glOrthof) { GL(glOrthof(AFl(c, 0), AFl(c, 1), AFl(c, 2), AFl(c, 3), AFl(c, 4), AFl(c, 5))); }

@@ -46,6 +46,7 @@ int audio_android_start(void (*mix)(int16_t *, int)) {
 }
 
 /* .m4a (AAC) -> PCM s16le 44100 estereo cru, no arquivo dst. Retorna 1 se OK. */
+extern volatile int rt_dec_want; extern __thread int rt_dec_bg, rt_dec_aborted;
 int audio_decode_file(const char *src, const char *dst) {
   char dir[600]; snprintf(dir, sizeof dir, "%s", dst); char *sl = strrchr(dir, '/'); if (sl) { *sl = 0; mkdir(dir, 0755); }
   int fd = open(src, O_RDONLY); if (fd < 0) return 0;
@@ -65,6 +66,7 @@ int audio_decode_file(const char *src, const char *dst) {
   int64_t guard = 0; int idle = 0; long nout = 0;
   fprintf(stderr, "[audio] decodificando %s (%s)\n", src, mime);
   while (!out_done && out && guard++ < 20000000) {
+    if (rt_dec_bg && rt_dec_want > 0) { rt_dec_aborted = 1; break; }   /* o jogo precisa do codec agora: cede e refaz depois */
     if (idle > 600) { fprintf(stderr, "[audio] decodificador sem progresso, abortando: %s\n", src); break; }
     if (!in_done) {
       ssize_t ib = AMediaCodec_dequeueInputBuffer(codec, 5000);
@@ -94,8 +96,8 @@ int audio_decode_file(const char *src, const char *dst) {
       AMediaFormat_delete(of);
     } else idle++;
   }
-  fprintf(stderr, "[audio] decodificado %s: %ld blocos, fim=%d\n", src, nout, out_done);
+  if (!rt_dec_aborted) fprintf(stderr, "[audio] decodificado %s: %ld blocos, fim=%d\n", src, nout, out_done);
   AMediaCodec_stop(codec); AMediaCodec_delete(codec); AMediaFormat_delete(fmt); AMediaExtractor_delete(ex); close(fd);
-  if (!out) return 0; fclose(out); remove(dst); return rename(tmp, dst) == 0;
+  if (!out) return 0; fclose(out); if (rt_dec_aborted) { remove(tmp); return 0; } remove(dst); return rename(tmp, dst) == 0;
 }
 #endif

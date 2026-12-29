@@ -396,7 +396,17 @@ static AFile afile[16];
 static pthread_mutex_t dmu = PTHREAD_MUTEX_INITIALIZER;   /* protege a tabela de decodificacoes em andamento */
 static pthread_cond_t dcv = PTHREAD_COND_INITIALIZER;
 static char dbusy[8][512];                                   /* arquivos sendo decodificados agora (cada um por uma thread so) */
+volatile int rt_dec_want;          /* pedidos de decodificacao do jogo em andamento (o pre-aquecimento cede a vez) */
+__thread int rt_dec_bg, rt_dec_aborted;
+static pthread_mutex_t codec_mu = PTHREAD_MUTEX_INITIALIZER;   /* um codec de audio por vez: varios ao mesmo tempo travam o MediaCodec em alguns aparelhos */
+static int decode_music_impl(const char *src, char *pcm_out, size_t cap);
 static int decode_music(const char *src, char *pcm_out, size_t cap) {
+  int bg = rt_dec_bg; if (!bg) __sync_fetch_and_add(&rt_dec_want, 1);
+  int r = decode_music_impl(src, pcm_out, cap);
+  if (!bg) __sync_fetch_and_sub(&rt_dec_want, 1);
+  return r;
+}
+static int decode_music_impl(const char *src, char *pcm_out, size_t cap) {
   /* destino: <dir>/../Documents/audio_cache/<nome>.pcm */
   const char *base = strrchr(src, '/'); base = base ? base + 1 : src;
   char name[256]; snprintf(name, sizeof name, "%s", base); char *dot = strrchr(name, '.'); if (dot) *dot = 0;
@@ -415,7 +425,11 @@ static int decode_music(const char *src, char *pcm_out, size_t cap) {
   pthread_mutex_unlock(&dmu);
   extern int audio_decode_file(const char *src, const char *dst_pcm);
   char tmp[560]; snprintf(tmp, sizeof tmp, "%s.tmp", pcm_out);   /* grava num temporario e renomeia: ninguem le arquivo pela metade */
+  if (rt_dec_bg) while (rt_dec_want > 0) usleep(20000);      /* o jogo tem prioridade */
+  pthread_mutex_lock(&codec_mu);
+  rt_dec_aborted = 0;
   int r = audio_decode_file(src, tmp);
+  pthread_mutex_unlock(&codec_mu);
   if (r) rename(tmp, pcm_out); else remove(tmp);
   pthread_mutex_lock(&dmu); if (slot >= 0) dbusy[slot][0] = 0; pthread_cond_broadcast(&dcv); pthread_mutex_unlock(&dmu);
   return r;
@@ -425,14 +439,15 @@ static int decode_music(const char *src, char *pcm_out, size_t cap) {
 #include <dirent.h>
 #include <sys/resource.h>
 static void *prewarm_main(void *a) {
-  (void)a; setpriority(PRIO_PROCESS, 0, 10);
+  (void)a; setpriority(PRIO_PROCESS, 0, 10); rt_dec_bg = 1;
   const char *dirs[] = {"audio/radio"};
   for (unsigned d = 0; d < sizeof dirs / sizeof *dirs; d++) {
     DIR *dp = opendir(dirs[d]); if (!dp) { fprintf(stderr, "[audio] pre-aquecimento: pasta %s nao encontrada\n", dirs[d]); continue; }
     char names[64][128]; int n = 0; struct dirent *e;
     while ((e = readdir(dp)) && n < 64) { size_t l = strlen(e->d_name); if (l > 4 && !strcmp(e->d_name + l - 4, ".m4a") && l < 100) snprintf(names[n++], sizeof names[0], "%s", e->d_name); }
     closedir(dp);
-    for (int i = 0; i < n; i++) { char src[256], pcm[512]; snprintf(src, sizeof src, "%s/%s", dirs[d], names[i]); decode_music(src, pcm, sizeof pcm); }
+    for (int i = 0; i < n; i++) { char src[256], pcm[512]; snprintf(src, sizeof src, "%s/%s", dirs[d], names[i]);
+      for (int tries = 0; tries < 200; tries++) { rt_dec_aborted = 0; decode_music(src, pcm, sizeof pcm); if (!rt_dec_aborted) break; usleep(100000); } }
   }
   fprintf(stderr, "[audio] pre-aquecimento das musicas concluido\n");
   return 0;
