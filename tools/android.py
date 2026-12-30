@@ -178,20 +178,28 @@ public class LauncherActivity extends Activity {
         } catch (Exception e) { /* ignora */ }
     }
 
+    private String tail(File f, long max) throws IOException {
+        java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
+        long n = Math.min(r.length(), max);
+        byte[] b = new byte[(int) n];
+        r.seek(r.length() - n);
+        r.readFully(b);
+        r.close();
+        return new String(b, "UTF-8");
+    }
+
     private void shareLog() {
         File f = new File(getExternalFilesDir(null), "driver_log.txt");
         if (!f.exists()) { android.widget.Toast.makeText(this, t("Ainda não há log: abra o jogo primeiro.", "No log yet: run the game first.", "Aún no hay registro: abre el juego primero."), android.widget.Toast.LENGTH_LONG).show(); return; }
         try {
-            java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
-            long n = Math.min(r.length(), 120000L);
-            byte[] b = new byte[(int) n];
-            r.seek(r.length() - n);
-            r.readFully(b);
-            r.close();
+            StringBuilder sb = new StringBuilder();
+            File pf = new File(getExternalFilesDir(null), "driver_log_prev.txt");
+            if (pf.exists()) { sb.append("===== PREVIOUS RUN =====\n").append(tail(pf, 60000L)).append("\n===== LAST RUN =====\n"); }
+            sb.append(tail(f, pf.exists() ? 60000L : 120000L));
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/plain");
             i.putExtra(Intent.EXTRA_SUBJECT, "The Wheelman log");
-            i.putExtra(Intent.EXTRA_TEXT, new String(b, "UTF-8"));
+            i.putExtra(Intent.EXTRA_TEXT, sb.toString());
             startActivity(Intent.createChooser(i, t("Compartilhar log", "Share log", "Compartir registro")));
         } catch (Exception e) {
             android.widget.Toast.makeText(this, "Erro/Error: " + e, android.widget.Toast.LENGTH_LONG).show();

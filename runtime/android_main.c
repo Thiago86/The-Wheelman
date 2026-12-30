@@ -71,7 +71,7 @@ static void finish_and_wait(struct android_app *app) {
 
 void android_main(struct android_app *app) {
   g_android_app = app;
-  { const char *d = app->activity->externalDataPath; if (d) { char lp[1100]; snprintf(lp, sizeof lp, "%s/driver_log.txt", d); g_logf = fopen(lp, "w"); } }
+  { const char *d = app->activity->externalDataPath; if (d) { char lp[1100]; snprintf(lp, sizeof lp, "%s/driver_log.txt", d); { char pp[1100]; snprintf(pp, sizeof pp, "%s/driver_log_prev.txt", d); rename(lp, pp); } g_logf = fopen(lp, "w"); } }
   if (g_logf) { char m[92] = "", a[92] = "", h[92] = "", b[92] = ""; __system_property_get("ro.product.model", m); __system_property_get("ro.build.version.release", a); __system_property_get("ro.hardware", h); __system_property_get("ro.product.board", b);
     fprintf(g_logf, "[device] modelo=%s android=%s hardware=%s board=%s\n", m, a, h, b); fflush(g_logf); }
   int fds[2]; if (pipe(fds) == 0) { dup2(fds[1], 1); dup2(fds[1], 2); setvbuf(stderr, 0, _IOLBF, 0); setvbuf(stdout, 0, _IOLBF, 0);
