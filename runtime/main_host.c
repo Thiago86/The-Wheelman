@@ -31,8 +31,28 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
 static void install_crash(void) { SetUnhandledExceptionFilter(crash_filter); }
 #else
 #include <signal.h>
+#ifdef RT_ANDROID
+#include <ucontext.h>
+#include <dlfcn.h>
+extern void rt_android_bt(void);
+static void crash_sa(int s, siginfo_t *si, void *uc_) {
+  unsigned long long pc = 0;
+#ifdef __aarch64__
+  pc = ((ucontext_t *)uc_)->uc_mcontext.pc;
+#else
+  (void)uc_;
+#endif
+  Dl_info di; const char *lib = "?", *nm = "?"; unsigned long long off = pc;
+  if (pc && dladdr((void *)pc, &di)) { if (di.dli_fname) lib = strrchr(di.dli_fname, '/') ? strrchr(di.dli_fname, '/') + 1 : di.dli_fname; if (di.dli_sname) nm = di.dli_sname; off = pc - (unsigned long long)(uintptr_t)di.dli_fbase; }
+  fprintf(stderr, "\n[CRASH] sinal %d addr=%p codigo=%d pc=%s+0x%llx %s fn guest=0x%x %s\n", s, si->si_addr, si->si_code, lib, off, nm, rt_cur, rt_fn_name(rt_cur));
+  rt_android_bt();
+  rt_dump_ring(40); fflush(stderr); _exit(139);
+}
+static void install_crash(void) { struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_sigaction = crash_sa; sa.sa_flags = SA_SIGINFO; sigaction(SIGSEGV, &sa, 0); sigaction(SIGBUS, &sa, 0); }
+#else
 static void crash_sig(int s) { fprintf(stderr, "\n[CRASH] sinal %d fn guest=0x%x %s\n", s, rt_cur, rt_fn_name(rt_cur)); rt_dump_ring(40); _exit(139); }
 static void install_crash(void) { signal(SIGSEGV, crash_sig); signal(SIGBUS, crash_sig); }
+#endif
 #endif
 extern void rt_sleep_ms(int);
 static void *sampler(void *p) { (void)p; for (;;) { rt_sleep_ms(1000); fprintf(stderr, "[sample] fn=0x%x\n", rt_cur); } return 0; }

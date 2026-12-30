@@ -39,6 +39,7 @@ static _Unwind_Reason_Code bt_cb(struct _Unwind_Context *ctx, void *arg) {
   return ++st->n >= 24 ? _URC_END_OF_STACK : _URC_NO_REASON;
 }
 static void bt_handler(int sig) { (void)sig; struct bt_st st = {0}; _Unwind_Backtrace(bt_cb, &st); }
+void rt_android_bt(void) { struct bt_st st = {0}; _Unwind_Backtrace(bt_cb, &st); }
 extern void rt_dump_ring(int); extern volatile uint32_t rt_cur; extern const char *rt_fn_name(uint32_t);
 static void *hb_thread(void *p) {
   (void)p; unsigned long last = 0;
@@ -89,6 +90,16 @@ void android_main(struct android_app *app) {
     _exit(0);
   }
   fprintf(stderr, "[android] binario do jogo: %s\n", path);
+  { /* converte o audio (musicas/videos) antes de abrir o jogo, com barra de progresso; so na primeira vez */
+    extern int audio_prep_count_missing(void); extern void audio_prep_start(void); extern volatile int rt_prep_done, rt_prep_total, rt_prep_finished;
+    extern void disp_prep_screen(volatile int *, volatile int *, volatile int *);
+    char dir[1024]; snprintf(dir, sizeof dir, "%s", path); char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
+    if (sl && chdir(dir) == 0 && audio_prep_count_missing() > 0) {
+      fprintf(stderr, "[android] preparando audio (%d arquivos)...\n", rt_prep_total);
+      audio_prep_start(); disp_prep_screen(&rt_prep_done, &rt_prep_total, &rt_prep_finished);
+      if (g_android_app->destroyRequested) { finish_and_wait(app); _exit(0); }
+    }
+  }
   char *argv[] = {(char *)"driver", path, (char *)"--main", 0};
   int rc = rt_host_main(3, argv);
   fprintf(stderr, "[android] jogo terminou (%d)\n", rc);

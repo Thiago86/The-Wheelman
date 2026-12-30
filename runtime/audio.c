@@ -452,6 +452,43 @@ static void *prewarm_main(void *a) {
   fprintf(stderr, "[audio] pre-aquecimento das musicas concluido\n");
   return 0;
 }
+
+/* ---- preparo do audio ANTES do jogo (Android): converte todas as musicas/videos de uma vez, com barra de progresso.
+   Evita o jogo ficar parado esperando uma faixa e (em alguns aparelhos) fechar logo depois. ---- */
+volatile int rt_prep_done, rt_prep_total, rt_prep_finished;
+static int prep_list(char names[][256], int max) {
+  const char *dirs[] = {"audio/radio", "videos"}; const char *exts[] = {".m4a", ".m4v"}; int n = 0;
+  for (int d = 0; d < 2; d++) {
+    DIR *dp = opendir(dirs[d]); if (!dp) continue; struct dirent *e;
+    while ((e = readdir(dp)) && n < max) { size_t l = strlen(e->d_name); if (l > 4 && l < 120 && !strcmp(e->d_name + l - 4, exts[d])) snprintf(names[n++], 256, "%s/%s", dirs[d], e->d_name); }
+    closedir(dp);
+  }
+  return n;
+}
+static int prep_cached(const char *src) {
+  const char *base = strrchr(src, '/'); base = base ? base + 1 : src;
+  char name[256], pcm[512]; snprintf(name, sizeof name, "%s", base); char *dot = strrchr(name, '.'); if (dot) *dot = 0;
+  snprintf(pcm, sizeof pcm, "../Documents/audio_cache/%s.pcm", name);
+  struct stat st; return stat(pcm, &st) == 0 && st.st_size > 4096;
+}
+int audio_prep_count_missing(void) {
+  mkdir("../Documents", 0777); mkdir("../Documents/audio_cache", 0777);
+  static char names[64][256]; int n = prep_list(names, 64), miss = 0;
+  for (int i = 0; i < n; i++) if (!prep_cached(names[i])) miss++;
+  rt_prep_total = miss; rt_prep_done = 0; rt_prep_finished = 0;
+  return miss;
+}
+static void *prep_main(void *a) {
+  (void)a; static char names[64][256]; int n = prep_list(names, 64);
+  for (int i = 0; i < n; i++) {
+    if (prep_cached(names[i])) continue;
+    char pcm[512]; for (int t = 0; t < 3; t++) { rt_dec_aborted = 0; if (decode_music(names[i], pcm, sizeof pcm)) break; }
+    rt_prep_done++;
+  }
+  fprintf(stderr, "[audio] preparo do audio concluido (%d arquivos)\n", rt_prep_done);
+  rt_prep_finished = 1; return 0;
+}
+void audio_prep_start(void) { pthread_t t; if (pthread_create(&t, 0, prep_main, 0) == 0) pthread_detach(t); else rt_prep_finished = 1; }
 void audio_prewarm(void) { pthread_t t; if (pthread_create(&t, 0, prewarm_main, 0) == 0) pthread_detach(t); }
 #endif
 SHIM(_AudioFileOpenURL) { /* url, perm, hint, outFile */

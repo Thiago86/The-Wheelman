@@ -197,6 +197,37 @@ int disp_key(int k) { (void)k; return 0; }
 
 #if defined(RT_DISPLAY) && defined(RT_ANDROID)
 #include <GLES/gl.h>
+static void prep_cmd(struct android_app *app, int32_t cmd) { (void)app; if (cmd == APP_CMD_TERM_WINDOW) egl_drop_surface(); }
+/* tela de preparo: barra de progresso (sem texto) enquanto o audio e convertido. Devolve tudo ao estado inicial ao terminar. */
+void disp_prep_screen(volatile int *done, volatile int *total, volatile int *finished) {
+  g_android_app->onAppCmd = prep_cmd;
+  if (egl_init_display()) return;
+  while (!*finished && !g_android_app->destroyRequested) {
+    int ev; struct android_poll_source *src; int id;
+    id = ALooper_pollOnce(60, NULL, &ev, (void **)&src);
+    while (id >= 0) { if (src) src->process(g_android_app, src); id = ALooper_pollOnce(0, NULL, &ev, (void **)&src); }
+    if (esurf == EGL_NO_SURFACE && g_android_app->window) egl_make_surface();
+    if (esurf == EGL_NO_SURFACE) continue;
+    if (!bound) { if (!eglMakeCurrent(edpy, esurf, esurf, ectx)) continue; bound = 1; }
+    int w = W, h = H; if (w < 1 || h < 1) continue;
+    float f = *total > 0 ? (float)*done / (float)*total : 0; if (f > 1) f = 1;
+    int bw = w * 6 / 10, bh = h / 32 > 10 ? h / 32 : 10, x = (w - bw) / 2, y = h / 2 - bh / 2;
+    glDisable(GL_SCISSOR_TEST); glViewport(0, 0, w, h);
+    glClearColor(0.04f, 0.05f, 0.07f, 1); glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x - 3, y - 3, bw + 6, bh + 6); glClearColor(0.45f, 0.48f, 0.55f, 1); glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(x, y, bw, bh); glClearColor(0.08f, 0.09f, 0.12f, 1); glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(x, y, (int)(bw * f), bh); glClearColor(0.976f, 0.706f, 0.078f, 1); glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    eglSwapBuffers(edpy, esurf);
+  }
+  eglMakeCurrent(edpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT); bound = 0;
+  egl_drop_surface();
+  if (ectx != EGL_NO_CONTEXT) eglDestroyContext(edpy, ectx);
+  eglTerminate(edpy); edpy = EGL_NO_DISPLAY; ectx = EGL_NO_CONTEXT; W = H = 0;
+  g_android_app->onAppCmd = NULL;
+}
+
 /* tela de erro simples (sem texto): cor solida por alguns segundos. 1=vermelho (dados do jogo nao encontrados) */
 void disp_error_screen(float r, float g, float b, int seconds) {
   if (egl_init_display() || egl_make_surface()) return;
