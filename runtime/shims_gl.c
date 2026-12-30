@@ -22,7 +22,7 @@ static void gen(uint32_t n, uint32_t ptr) { for (uint32_t i = 0; i < n; i++) S32
 
 #define SIMPLE1(n, call) SHIM(n) { GL(call(ARG(0))); }
 SIMPLE1(_glEnable, glEnable) SIMPLE1(_glDisable, glDisable) SIMPLE1(_glEnableClientState, glEnableClientState)
-SIMPLE1(_glDisableClientState, glDisableClientState) SIMPLE1(_glActiveTexture, glActiveTexture)
+SIMPLE1(_glDisableClientState, glDisableClientState)
 SIMPLE1(_glClientActiveTexture, glClientActiveTexture) SIMPLE1(_glCullFace, glCullFace) SIMPLE1(_glFrontFace, glFrontFace)
 SIMPLE1(_glDepthFunc, glDepthFunc) SIMPLE1(_glClear, glClear) SIMPLE1(_glShadeModel, glShadeModel)
 SHIM(_glDepthMask) { GL(glDepthMask(ARG(0))); }
@@ -42,12 +42,26 @@ int rt_up = 1;   /* fator de resolucao interna (1 = original 480x320; Android le
 SHIM(_glLineWidth) { GL(glLineWidth(AFl(c, 0) * rt_up)); }
 SHIM(_glPointSize) { GL(glPointSize(AFl(c, 0) * rt_up)); }
 SHIM(_glLoadIdentity) { GL(glLoadIdentity()); }
-/* pilha de matrizes do JOGO (por modo): ignora pop sem push, que em algumas GPUs (PowerVR) gera GL_STACK_UNDERFLOW e derruba o driver */
-static unsigned g_mm = 0x1700; static int g_mdepth[3];
-static int mm_idx(void) { return g_mm == 0x1701 ? 1 : g_mm == 0x1702 ? 2 : 0; }
+/* Pilhas de matrizes emuladas em software. O jogo (feito p/ iPhone) empilha mais fundo do que algumas GPUs permitem (ex.: PowerVR D-Series/ANGLE:
+   projecao = 2 niveis), o que da GL_STACK_OVERFLOW/UNDERFLOW e derruba o driver. Aqui push guarda a matriz atual (glGetFloatv) e pop a restaura (glLoadMatrixf). */
+static unsigned g_mm = 0x1700; static int g_atex;
+#define MSTK 48
+static float g_mstk[4][MSTK][16]; static int g_mdepth[4];
+static int mm_idx(void) { return g_mm == 0x1701 ? 1 : g_mm == 0x1702 ? (g_atex ? 3 : 2) : 0; }
+SHIM(_glActiveTexture) { g_atex = (int)ARG(0) - 0x84C0; GL(glActiveTexture(ARG(0))); }
 SHIM(_glMatrixMode) { g_mm = (unsigned)ARG(0); GL(glMatrixMode(g_mm)); }
-SHIM(_glPushMatrix) { GL(glPushMatrix()); g_mdepth[mm_idx()]++; }
-SHIM(_glPopMatrix) { int i = mm_idx(); if (g_mdepth[i] <= 0) { static int w; if (w++ < 5) fprintf(stderr, "[gl] glPopMatrix sem push ignorado (modo 0x%x)\n", g_mm); return; } g_mdepth[i]--; GL(glPopMatrix()); }
+SHIM(_glPushMatrix) {
+  int i = mm_idx();
+  if (g_mdepth[i] >= MSTK) { static int w; if (w++ < 5) fprintf(stderr, "[gl] pilha de matrizes cheia (modo 0x%x)\n", g_mm); return; }
+  GL(glGetFloatv(i == 1 ? 0x0BA7 : i == 0 ? 0x0BA6 : 0x0BA8, g_mstk[i][g_mdepth[i]]));
+  g_mdepth[i]++;
+}
+SHIM(_glPopMatrix) {
+  int i = mm_idx();
+  if (g_mdepth[i] <= 0) { static int w; if (w++ < 5) fprintf(stderr, "[gl] glPopMatrix sem push ignorado (modo 0x%x)\n", g_mm); return; }
+  g_mdepth[i]--;
+  GL(glLoadMatrixf(g_mstk[i][g_mdepth[i]]));
+}
 SHIM(_glLoadMatrixf) { GL(glLoadMatrixf((const GLfloat *)GP(ARG(0)))); }
 SHIM(_glMultMatrixf) { GL(glMultMatrixf((const GLfloat *)GP(ARG(0)))); }
 SHIM(_glOrthof) { GL(glOrthof(AFl(c, 0), AFl(c, 1), AFl(c, 2), AFl(c, 3), AFl(c, 4), AFl(c, 5))); }
