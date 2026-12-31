@@ -76,10 +76,25 @@ void rt_touch_event(int ev, int wx, int wy) {
   if (queued) { if (e == 3 && g_pendn < 16) { g_pend[g_pendn].ev = ev; g_pend[g_pendn].wx = wx; g_pend[g_pendn].wy = wy; g_pend[g_pendn++].due = t; } return; }
   touch_do(ev, wx, wy);
 }
+/* olhar para os lados / para tras por toque: faixa fina no topo da tela (janela 480x320).
+ * canto esquerdo = olhar esquerda, canto direito = olhar direita, os dois juntos = olhar para tras.
+ * O jogo ja tem o codigo (ProcessLooking le as flags +0x754 esq, +0x750 dir, +0x758 tras do TouchState); so nada as ligava ao toque. */
+static int g_lookzone[MAXT];
+static void look_update(int id, int ev, int wx, int wy) {
+  if (ev == 1) g_lookzone[id] = (wy < 24 && wx < 90) ? 1 : (wy < 24 && wx > 390) ? 2 : 0;
+  else if (ev == 3) g_lookzone[id] = 0;
+  int l = 0, r = 0; for (int i = 0; i < MAXT; i++) { if (g_lookzone[i] == 1) l = 1; else if (g_lookzone[i] == 2) r = 1; }
+  static int last = -1; int cur = l | (r << 1); if (cur == last) return; last = cur;
+  uint32_t base = L32(0x23b4dc); if (base < 0x1000) return;
+  S32(base + 0x750, (cur == 2) ? 1 : 0);   /* direita */
+  S32(base + 0x754, (cur == 1) ? 1 : 0);   /* esquerda */
+  S32(base + 0x758, (cur == 3) ? 1 : 0);   /* tras */
+}
 static void touch_do(int ev, int wx, int wy) {
   int id = (ev >> 8) % MAXT; ev &= 0xff;
   { extern int video_playing(void); extern void video_stop(void); if (video_playing()) { if (ev == 1) video_stop(); return; } }   /* toque pula o filme */
   if (!g_eaglview) return;
+  look_update(id, ev, wx, wy);
   float x = 320.0f - wy, y = (float)wx;     /* inverso da rotacao exibida (ver blit_rotated) */
   float px = g_tx[id], py = g_ty[id];
   if (ev == 1) { px = x; py = y; g_tdown[id] = 1; if (!g_tch[id]) g_tch[id] = gmalloc(32); } else if (!g_tdown[id]) return;
