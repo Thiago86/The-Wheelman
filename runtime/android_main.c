@@ -61,6 +61,39 @@ static void load_env(const char *dir) {
 }
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 
+
+/* "Carro do Take a Ride" (launcher): troca a linha PlayerCarType dos scripts do Take a Ride. Guarda .orig e restaura a cada abertura. */
+static void apply_car(const char *appdir, const char *datadir) {
+  int car = -1; char p[1100];
+  snprintf(p, sizeof p, "%s/car.txt", datadir); FILE *cf = fopen(p, "r");
+  if (cf) { if (fscanf(cf, "%d", &car) != 1) car = -1; fclose(cf); }
+  static const int ids[] = {46,47,48,49,146,147,148,149,246,247,248,249,346,347,446,447,546};
+  int changed = 0;
+  for (unsigned i = 0; i < sizeof ids / sizeof ids[0]; i++) for (int e = 0; e < 2; e++) {
+    char f[1100], o[1110]; snprintf(f, sizeof f, "%s/scripts/missions/mission%d%s.dms", appdir, ids[i], e ? "_easy" : "");
+    snprintf(o, sizeof o, "%s.orig", f);
+    if (!exists(f)) continue;
+    if (!exists(o)) { if (car < 0) continue; if (rename(f, o) != 0) continue; /* guarda o original */
+      FILE *a = fopen(o, "rb"), *b = fopen(f, "wb"); if (a && b) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, n, b); } if (a) fclose(a); if (b) fclose(b); }
+    FILE *a = fopen(o, "rb"); if (!a) continue;
+    fseek(a, 0, SEEK_END); long sz = ftell(a); fseek(a, 0, SEEK_SET);
+    char *buf = malloc(sz + 64); if (!buf) { fclose(a); continue; }
+    long n = (long)fread(buf, 1, sz, a); fclose(a); buf[n] = 0;
+    char *out = malloc(n + 64); if (!out) { free(buf); continue; }
+    long w = 0; char *ln = buf;
+    while (ln < buf + n) {
+      char *nl = memchr(ln, '\n', buf + n - ln); long len = nl ? (nl - ln + 1) : (buf + n - ln);
+      const char *t = ln; while (t < ln + len && (*t == ' ' || *t == '\t')) t++;
+      if (car >= 0 && !strncmp(t, "PlayerCarType", 13)) {
+        w += sprintf(out + w, "PlayerCarType %d%s", car, (len >= 2 && ln[len-2] == '\r') ? "\r\n" : "\n");
+      } else { memcpy(out + w, ln, len); w += len; }
+      ln += len;
+    }
+    FILE *b = fopen(f, "wb"); if (b) { fwrite(out, 1, w, b); fclose(b); changed++; }
+    free(buf); free(out);
+  }
+  fprintf(stderr, "[android] carro do Take a Ride: %d (%d scripts)\n", car, changed);
+}
 /* encerra a activity de forma limpa (exit() com o runtime Java ativo derruba o processo com SIGSEGV) */
 static void finish_and_wait(struct android_app *app) {
   ANativeActivity_finish(app->activity);
@@ -90,6 +123,7 @@ void android_main(struct android_app *app) {
     _exit(0);
   }
   fprintf(stderr, "[android] binario do jogo: %s\n", path);
+  { char ad[1024]; snprintf(ad, sizeof ad, "%s", path); char *sl2 = strrchr(ad, '/'); if (sl2) { *sl2 = 0; apply_car(ad, bases[0] ? bases[0] : ""); } }
   { /* converte o audio (musicas/videos) antes de abrir o jogo, com barra de progresso; so na primeira vez */
     extern int audio_prep_count_missing(void); extern void audio_prep_start(void); extern volatile int rt_prep_done, rt_prep_total, rt_prep_finished;
     extern void disp_prep_screen(volatile int *, volatile int *, volatile int *);

@@ -99,12 +99,23 @@ public class LauncherActivity extends Activity {
     private TextView status;
     private ProgressBar bar;
     private LinearLayout sbox;
-    private TextView pick, play, screenVal, resVal, screenLbl, resLbl, expBtn, impBtn, logBtn;
+    private TextView pick, play, screenVal, resVal, screenLbl, resLbl, expBtn, impBtn, logBtn, carVal, carLbl;
     private final TextView[] langBtn = new TextView[3];
-    private int upi, mode, L;   /* L: 0 = EN, 1 = BR (portugues), 2 = ES */
+    private int upi, mode, cari, L;   /* L: 0 = EN, 1 = BR (portugues), 2 = ES */
     private static final int[] UPS = {1, 2, 3, 4, 6, 8};
     private static final String[] UPV = {"1x (original)", "2x", "3x", "4x", "6x", "8x (~4K)"};
     private static final String[][] MODEN = {{"Original 3:2", "Original 3:2", "Original 3:2"}, {"Widescreen 16:9", "Widescreen 16:9", "Panorámica 16:9"}, {"Esticar", "Stretch", "Estirar"}};
+    private static final String[] CARN = {"Skylark", "Car 1", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Car 7", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Jaguar", "Car 16", "Car 17"};
+    private String carName() { return cari == 0 ? t("Original do jogo", "Game default", "Original del juego") : (cari - 1) + " - " + CARN[cari - 1]; }
+    private File carFile() { return new File(getExternalFilesDir(null), "car.txt"); }
+    private void loadCar() {
+        cari = 0;
+        try { java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(carFile())); int m = Integer.parseInt(r.readLine().trim()); r.close(); if (m >= 0 && m < CARN.length) cari = m + 1; }
+        catch (Exception e) { cari = 0; }
+    }
+    private void saveCar() {
+        try { FileOutputStream o = new FileOutputStream(carFile()); o.write(String.valueOf(cari - 1).getBytes()); o.close(); } catch (Exception e) { /* ignora */ }
+    }
     private String t(String pt, String e) { return t(pt, e, e); }
     private String t(String pt, String e, String es) { return L == 1 ? pt : L == 2 ? es : e; }
     private String modeName(int i) { return t(MODEN[i][0], MODEN[i][1], MODEN[i][2]); }
@@ -124,6 +135,8 @@ public class LauncherActivity extends Activity {
         screenVal.setText(modeName(mode));
         resLbl.setText(t("RESOLUÇÃO", "RESOLUTION", "RESOLUCIÓN"));
         resVal.setText(UPV[upi]);
+        carLbl.setText(t("CARRO (TAKE A RIDE)", "CAR (TAKE A RIDE)", "COCHE (TAKE A RIDE)"));
+        carVal.setText(carName());
         expBtn.setText(t("Exportar save", "Export save", "Exportar partida"));
         impBtn.setText(t("Importar save", "Import save", "Importar partida"));
         logBtn.setText(t("Compartilhar log", "Share log", "Compartir registro"));
@@ -252,6 +265,7 @@ public class LauncherActivity extends Activity {
         loadLang();
         loadMode();
         loadUp();
+        loadCar();
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         android.widget.ImageView bg = new android.widget.ImageView(this);
@@ -287,6 +301,12 @@ public class LauncherActivity extends Activity {
         col.addView(selector(resLbl, resVal,
             new View.OnClickListener() { public void onClick(View v) { upi = (upi + UPS.length - 1) % UPS.length; saveUp(); resVal.setText(UPV[upi]); } },
             new View.OnClickListener() { public void onClick(View v) { upi = (upi + 1) % UPS.length; saveUp(); resVal.setText(UPV[upi]); } }));
+
+        carLbl = tv(14, BLU, true);
+        carVal = tv(22, Color.WHITE, true);
+        col.addView(selector(carLbl, carVal,
+            new View.OnClickListener() { public void onClick(View v) { cari = (cari + CARN.length) % (CARN.length + 1); saveCar(); carVal.setText(carName()); } },
+            new View.OnClickListener() { public void onClick(View v) { cari = (cari + 1) % (CARN.length + 1); saveCar(); carVal.setText(carName()); } }));
 
         LinearLayout sv2 = new LinearLayout(this);
         sv2.setOrientation(LinearLayout.HORIZONTAL);
