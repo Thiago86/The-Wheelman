@@ -76,12 +76,12 @@ void rt_touch_event(int ev, int wx, int wy) {
   if (queued) { if (e == 3 && g_pendn < 16) { g_pend[g_pendn].ev = ev; g_pend[g_pendn].wx = wx; g_pend[g_pendn].wy = wy; g_pend[g_pendn++].due = t; } return; }
   touch_do(ev, wx, wy);
 }
-/* olhar para os lados / para tras por toque: faixa fina no topo da tela (janela 480x320).
+/* olhar para os lados / para tras por toque: duas areas no topo da tela (janela 480x320), entre o minimapa e o radio (esq) e entre o radio e o botao de pausa (dir).
  * canto esquerdo = olhar esquerda, canto direito = olhar direita, os dois juntos = olhar para tras.
  * O jogo ja tem o codigo (ProcessLooking le as flags +0x754 esq, +0x750 dir, +0x758 tras do TouchState); so nada as ligava ao toque. */
 static int g_lookzone[MAXT];
 static void look_update(int id, int ev, int wx, int wy) {
-  if (ev == 1) g_lookzone[id] = (wy < 24 && wx < 90) ? 1 : (wy < 24 && wx > 390) ? 2 : 0;
+  if (ev == 1) g_lookzone[id] = (wy < 84 && wx >= 100 && wx <= 182) ? 1 : (wy < 84 && wx >= 328 && wx <= 410) ? 2 : 0;
   else if (ev == 3) g_lookzone[id] = 0;
   int l = 0, r = 0; for (int i = 0; i < MAXT; i++) { if (g_lookzone[i] == 1) l = 1; else if (g_lookzone[i] == 2) r = 1; }
   static int last = -1; int cur = l | (r << 1); if (cur == last) return; last = cur;
