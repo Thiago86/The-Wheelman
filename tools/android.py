@@ -305,7 +305,7 @@ public class LauncherActivity extends Activity {
     };
     private void applyParallax(float ox, float oy) {
         float d = getResources().getDisplayMetrics().density;
-        float axp = 26 * d, ayp = 18 * d;
+        float axp = 26 * d, ayp = 30 * d;
         android.widget.ImageView b = bgView;
         if (b != null && b.getDrawable() != null && b.getWidth() > 0 && b.getHeight() > 0) {
             int vw = b.getWidth(), vh = b.getHeight(), iw = b.getDrawable().getIntrinsicWidth(), ih = b.getDrawable().getIntrinsicHeight();
@@ -313,7 +313,9 @@ public class LauncherActivity extends Activity {
                 float sc = Math.max(Math.max(vw / (float) iw, vh / (float) ih), Math.max((vw + 2.5f * axp) / iw, (vh + 2.5f * ayp) / ih));
                 android.graphics.Matrix m = new android.graphics.Matrix();
                 m.setScale(sc, sc);
-                m.postTranslate((vw - iw * sc) / 2f + ox * axp, (vh - ih * sc) / 2f + oy * ayp);
+                float slackY = vh - ih * sc;   /* negativo: quanto da capa fica fora da tela na vertical */
+                float ty = Math.max(slackY, Math.min(0f, slackY * 0.72f + oy * ayp));   /* repouso mais para baixo: mostra o carro inteiro */
+                m.postTranslate((vw - iw * sc) / 2f + ox * axp, ty);
                 b.setImageMatrix(m);
             }
         }
