@@ -221,12 +221,18 @@ public class LauncherActivity extends Activity {
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
+    /** texto com contorno escuro sutil: a sombra sem deslocamento e desenhada 3x, formando um halo fino ao redor das letras */
+    static class HaloTextView extends TextView {
+        HaloTextView(android.content.Context c) { super(c); }
+        @Override protected void onDraw(android.graphics.Canvas cv) { super.onDraw(cv); super.onDraw(cv); super.onDraw(cv); }
+    }
+
     private TextView tv(float sp, int color, boolean bold) {
-        TextView v = new TextView(this);
+        TextView v = new HaloTextView(this);
         v.setTextSize(sp);
         v.setTextColor(color);
         v.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
-        v.setShadowLayer(dp(5), 0, dp(1), Color.BLACK);
+        v.setShadowLayer(dp(2), 0, 0, Color.BLACK);
         v.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         return v;
     }
@@ -260,6 +266,55 @@ public class LauncherActivity extends Activity {
         return r;
     }
 
+    private void hideBars() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
+
+    /* parallax do fundo: a capa e maior que a tela e desliza conforme a inclinacao do celular */
+    private android.widget.ImageView bgView;
+    private android.hardware.SensorManager sm;
+    private float px, py, tgx, tgy, nx0, ny0; private boolean haveNeutral;
+    private final android.hardware.SensorEventListener tiltL = new android.hardware.SensorEventListener() {
+        public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            float ax = e.values[0], ay = e.values[1], sx, sy;
+            int r = getWindowManager().getDefaultDisplay().getRotation();
+            if (r == android.view.Surface.ROTATION_90) { sx = -ay; sy = ax; }
+            else if (r == android.view.Surface.ROTATION_270) { sx = ay; sy = -ax; }
+            else if (r == android.view.Surface.ROTATION_180) { sx = -ax; sy = -ay; }
+            else { sx = ax; sy = ay; }
+            if (!haveNeutral) { nx0 = sx; ny0 = sy; haveNeutral = true; }
+            nx0 += (sx - nx0) * 0.003f; ny0 += (sy - ny0) * 0.003f;   /* o ponto neutro acompanha devagar como voce segura o celular */
+            tgx = Math.max(-1f, Math.min(1f, (sx - nx0) / 2.2f));
+            tgy = Math.max(-1f, Math.min(1f, (sy - ny0) / 2.2f));
+            px += (tgx - px) * 0.12f; py += (tgy - py) * 0.12f;
+            applyParallax();
+        }
+    };
+    private void applyParallax() {
+        android.widget.ImageView b = bgView; if (b == null || b.getDrawable() == null) return;
+        int vw = b.getWidth(), vh = b.getHeight(); if (vw == 0 || vh == 0) return;
+        int iw = b.getDrawable().getIntrinsicWidth(), ih = b.getDrawable().getIntrinsicHeight(); if (iw <= 0 || ih <= 0) return;
+        float sc = Math.max(vw / (float) iw, vh / (float) ih) * 1.12f;
+        float ex = iw * sc - vw, ey = ih * sc - vh;
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(sc, sc);
+        m.postTranslate(-ex * (0.5f + 0.5f * px), -ey * (0.5f + 0.5f * py));
+        b.setImageMatrix(m);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        hideBars();
+        try {
+            sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            android.hardware.Sensor a = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            if (a != null) { haveNeutral = false; sm.registerListener(tiltL, a, android.hardware.SensorManager.SENSOR_DELAY_GAME); }
+        } catch (Exception e) { /* sem sensor: fundo parado */ }
+    }
+    @Override protected void onPause() { super.onPause(); try { if (sm != null) sm.unregisterListener(tiltL); } catch (Exception e) { /* ignora */ } }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         loadLang();
@@ -269,7 +324,9 @@ public class LauncherActivity extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         android.widget.ImageView bg = new android.widget.ImageView(this);
-        bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        bg.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+        bgView = bg;
+        bg.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int bt, int ol, int ot, int or2, int ob) { applyParallax(); } });
         bg.setImageResource(R.drawable.cover);
         root.addView(bg, new android.widget.FrameLayout.LayoutParams(-1, -1));
         View shade = new View(this);
@@ -349,6 +406,25 @@ public class LauncherActivity extends Activity {
         sp.setMargins(dp(20), 0, 0, dp(16));
         root.addView(sbox, sp);
 
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.view.WindowManager.LayoutParams wl = getWindow().getAttributes();
+            wl.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(wl);
+            final android.widget.ScrollView fsv = sv; final LinearLayout flangs = langs; final android.widget.FrameLayout.LayoutParams flp = lp;
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets ins) {
+                    android.view.DisplayCutout dc = ins.getDisplayCutout();
+                    if (dc != null) {
+                        fsv.setPadding(dc.getSafeInsetLeft(), dc.getSafeInsetTop(), dc.getSafeInsetRight(), dc.getSafeInsetBottom());
+                        flp.setMargins(dp(16) + dc.getSafeInsetLeft(), dp(10) + dc.getSafeInsetTop(), 0, 0);
+                        flangs.setLayoutParams(flp);
+                    }
+                    return ins;
+                }
+            });
+        }
+        hideBars();
+        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(new View.OnSystemUiVisibilityChangeListener() { public void onSystemUiVisibilityChange(int v) { hideBars(); } });
         setContentView(root);
         applyLang();
     }
