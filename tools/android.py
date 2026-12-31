@@ -106,7 +106,7 @@ public class LauncherActivity extends Activity {
     private static final String[] UPV = {"1x (original)", "2x", "3x", "4x", "6x", "8x (~4K)"};
     private static final String[][] MODEN = {{"Original 3:2", "Original 3:2", "Original 3:2"}, {"Widescreen 16:9", "Widescreen 16:9", "Panorámica 16:9"}, {"Esticar", "Stretch", "Estirar"}};
     private static final int[] CARID = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17};   /* o 15 (Jaguar) nao tem modelo no jogo: fica invisivel */
-    private static final String[] CARN = {"Skylark", "Dodge Ram", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Cadillac (preto/marrom)", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Car 16", "Car 17"};
+    private static final String[] CARN = {"Buick Skylark", "Dodge Ram", "Buick Regal", "Ford Fairlane", "Charger", "Gran Torino", "Chevy Nova", "Cadillac (marrom)", "Pontiac LeMans", "Chevy Chevelle", "St. Regis (policia)", "Grand Prix", "Camaro 1974", "Monarch (taxi)", "Cadillac (preto)", "Ferrari 250 GT", "Thunderbird"};
     private String carName() { return cari == 0 ? t("Original do jogo", "Game default", "Original del juego") : CARID[cari - 1] + " - " + CARN[cari - 1]; }
     private File carFile() { return new File(getExternalFilesDir(null), "car.txt"); }
     private void loadCar() {
@@ -258,7 +258,7 @@ public class LauncherActivity extends Activity {
         a.setMinWidth(dp(44));
         r.addView(a);
         val.setGravity(Gravity.CENTER);
-        r.addView(val, new LinearLayout.LayoutParams(dp(150), LinearLayout.LayoutParams.WRAP_CONTENT));
+        r.addView(val, new LinearLayout.LayoutParams(dp(210), LinearLayout.LayoutParams.WRAP_CONTENT));
         TextView c = action(24, YEL, true, next);
         c.setText("\u25BA");
         c.setGravity(Gravity.CENTER);
