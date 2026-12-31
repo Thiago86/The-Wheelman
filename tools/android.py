@@ -305,17 +305,20 @@ public class LauncherActivity extends Activity {
     };
     private void applyParallax(float ox, float oy) {
         float d = getResources().getDisplayMetrics().density;
-        float axp = 26 * d, ayp = 30 * d;
+        float axp = 34 * d, ayp = 20 * d;
         android.widget.ImageView b = bgView;
         if (b != null && b.getDrawable() != null && b.getWidth() > 0 && b.getHeight() > 0) {
             int vw = b.getWidth(), vh = b.getHeight(), iw = b.getDrawable().getIntrinsicWidth(), ih = b.getDrawable().getIntrinsicHeight();
             if (iw > 0 && ih > 0) {
-                float sc = Math.max(Math.max(vw / (float) iw, vh / (float) ih), Math.max((vw + 2.5f * axp) / iw, (vh + 2.5f * ayp) / ih));
+                /* a arte (1784x848) tem o logo e o carro no centro (x ~890, y ~465): enquadra ~700 px de altura em volta deles,
+                 * entao nada importante e cortado; as bordas sobram para o parallax */
+                float sc = Math.max(vh / 700f, Math.max(vw / 1700f, Math.max(vh / (float) ih, vw / (float) iw)));
+                float tx0 = vw / 2f - 890f * sc * iw / 1784f, ty0 = vh / 2f - 465f * sc * ih / 848f;
+                float tx = Math.max(vw - iw * sc, Math.min(0f, tx0 + ox * axp));
+                float ty = Math.max(vh - ih * sc, Math.min(0f, ty0 + oy * ayp));
                 android.graphics.Matrix m = new android.graphics.Matrix();
                 m.setScale(sc, sc);
-                float slackY = vh - ih * sc;   /* negativo: quanto da capa fica fora da tela na vertical */
-                float ty = Math.max(slackY, Math.min(0f, slackY * 0.72f + oy * ayp));   /* repouso mais para baixo: mostra o carro inteiro */
-                m.postTranslate((vw - iw * sc) / 2f + ox * axp, ty);
+                m.postTranslate(tx, ty);
                 b.setImageMatrix(m);
             }
         }
