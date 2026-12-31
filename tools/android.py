@@ -106,7 +106,7 @@ public class LauncherActivity extends Activity {
     private static final String[] UPV = {"1x (original)", "2x", "3x", "4x", "6x", "8x (~4K)"};
     private static final String[][] MODEN = {{"Original 3:2", "Original 3:2", "Original 3:2"}, {"Widescreen 16:9", "Widescreen 16:9", "Panorámica 16:9"}, {"Esticar", "Stretch", "Estirar"}};
     private static final int[] CARID = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17};   /* o 15 (Jaguar) nao tem modelo no jogo: fica invisivel */
-    private static final String[] CARN = {"Skylark", "Car 1", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Cadillac (preto/marrom)", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Car 16", "Car 17"};
+    private static final String[] CARN = {"Skylark", "Dodge Ram", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Cadillac (preto/marrom)", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Car 16", "Car 17"};
     private String carName() { return cari == 0 ? t("Original do jogo", "Game default", "Original del juego") : CARID[cari - 1] + " - " + CARN[cari - 1]; }
     private File carFile() { return new File(getExternalFilesDir(null), "car.txt"); }
     private void loadCar() {
