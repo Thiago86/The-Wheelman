@@ -105,16 +105,17 @@ public class LauncherActivity extends Activity {
     private static final int[] UPS = {1, 2, 3, 4, 6, 8};
     private static final String[] UPV = {"1x (original)", "2x", "3x", "4x", "6x", "8x (~4K)"};
     private static final String[][] MODEN = {{"Original 3:2", "Original 3:2", "Original 3:2"}, {"Widescreen 16:9", "Widescreen 16:9", "Panorámica 16:9"}, {"Esticar", "Stretch", "Estirar"}};
-    private static final String[] CARN = {"Skylark", "Car 1", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Car 7", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Jaguar", "Car 16", "Car 17"};
-    private String carName() { return cari == 0 ? t("Original do jogo", "Game default", "Original del juego") : (cari - 1) + " - " + CARN[cari - 1]; }
+    private static final int[] CARID = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17};   /* o 15 (Jaguar) nao tem modelo no jogo: fica invisivel */
+    private static final String[] CARN = {"Skylark", "Car 1", "Buick Regal", "Farlane", "Charger", "Car 5", "Nova", "Cadillac (preto/marrom)", "Car 8", "Car 9", "Cop car", "Grand Prix", "Car 12", "Taxi", "Cadillac", "Car 16", "Car 17"};
+    private String carName() { return cari == 0 ? t("Original do jogo", "Game default", "Original del juego") : CARID[cari - 1] + " - " + CARN[cari - 1]; }
     private File carFile() { return new File(getExternalFilesDir(null), "car.txt"); }
     private void loadCar() {
         cari = 0;
-        try { java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(carFile())); int m = Integer.parseInt(r.readLine().trim()); r.close(); if (m >= 0 && m < CARN.length) cari = m + 1; }
+        try { java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(carFile())); int m = Integer.parseInt(r.readLine().trim()); r.close(); for (int k = 0; k < CARID.length; k++) if (CARID[k] == m) cari = k + 1; }
         catch (Exception e) { cari = 0; }
     }
     private void saveCar() {
-        try { FileOutputStream o = new FileOutputStream(carFile()); o.write(String.valueOf(cari - 1).getBytes()); o.close(); } catch (Exception e) { /* ignora */ }
+        try { FileOutputStream o = new FileOutputStream(carFile()); o.write(String.valueOf(cari == 0 ? -1 : CARID[cari - 1]).getBytes()); o.close(); } catch (Exception e) { /* ignora */ }
     }
     private String t(String pt, String e) { return t(pt, e, e); }
     private String t(String pt, String e, String es) { return L == 1 ? pt : L == 2 ? es : e; }
