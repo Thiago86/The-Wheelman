@@ -272,37 +272,53 @@ public class LauncherActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
 
-    /* parallax do fundo: a capa e maior que a tela e desliza conforme a inclinacao do celular */
+    /* parallax: o fundo desliza com a inclinacao do celular (mais uma deriva lenta mesmo parado) e o menu desliza ao contrario, em menor escala */
     private android.widget.ImageView bgView;
+    private View fgView, langView;
     private android.hardware.SensorManager sm;
-    private float px, py, tgx, tgy, nx0, ny0; private boolean haveNeutral;
+    private float tgx, tgy, cx, cy, nx0, ny0; private boolean haveNeutral, running;
     private final android.hardware.SensorEventListener tiltL = new android.hardware.SensorEventListener() {
         public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
         public void onSensorChanged(android.hardware.SensorEvent e) {
             float ax = e.values[0], ay = e.values[1], sx, sy;
             int r = getWindowManager().getDefaultDisplay().getRotation();
-            if (r == android.view.Surface.ROTATION_90) { sx = -ay; sy = ax; }
-            else if (r == android.view.Surface.ROTATION_270) { sx = ay; sy = -ax; }
+            if (r == android.view.Surface.ROTATION_90) { sx = ay; sy = -ax; }
+            else if (r == android.view.Surface.ROTATION_270) { sx = -ay; sy = ax; }
             else if (r == android.view.Surface.ROTATION_180) { sx = -ax; sy = -ay; }
             else { sx = ax; sy = ay; }
             if (!haveNeutral) { nx0 = sx; ny0 = sy; haveNeutral = true; }
-            nx0 += (sx - nx0) * 0.003f; ny0 += (sy - ny0) * 0.003f;   /* o ponto neutro acompanha devagar como voce segura o celular */
-            tgx = Math.max(-1f, Math.min(1f, (sx - nx0) / 2.2f));
-            tgy = Math.max(-1f, Math.min(1f, (sy - ny0) / 2.2f));
-            px += (tgx - px) * 0.12f; py += (tgy - py) * 0.12f;
-            applyParallax();
+            nx0 += (sx - nx0) * 0.008f; ny0 += (sy - ny0) * 0.008f;   /* o ponto neutro acompanha devagar como voce segura o celular */
+            tgx = Math.max(-1f, Math.min(1f, (sx - nx0) / 4.2f));
+            tgy = Math.max(-1f, Math.min(1f, (sy - ny0) / 4.2f));
         }
     };
-    private void applyParallax() {
-        android.widget.ImageView b = bgView; if (b == null || b.getDrawable() == null) return;
-        int vw = b.getWidth(), vh = b.getHeight(); if (vw == 0 || vh == 0) return;
-        int iw = b.getDrawable().getIntrinsicWidth(), ih = b.getDrawable().getIntrinsicHeight(); if (iw <= 0 || ih <= 0) return;
-        float sc = Math.max(vw / (float) iw, vh / (float) ih) * 1.12f;
-        float ex = iw * sc - vw, ey = ih * sc - vh;
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        m.setScale(sc, sc);
-        m.postTranslate(-ex * (0.5f + 0.5f * px), -ey * (0.5f + 0.5f * py));
-        b.setImageMatrix(m);
+    private final android.view.Choreographer.FrameCallback frameCb = new android.view.Choreographer.FrameCallback() {
+        public void doFrame(long ns) {
+            if (!running) return;
+            cx += (tgx - cx) * 0.16f; cy += (tgy - cy) * 0.16f;
+            double t = ns / 1e9, w = 2 * Math.PI / 9.0;
+            float ox = Math.max(-1.15f, Math.min(1.15f, cx + (float) Math.sin(t * w) * 0.14f));
+            float oy = Math.max(-1.15f, Math.min(1.15f, cy + (float) Math.cos(t * w * 0.85) * 0.10f));
+            applyParallax(ox, oy);
+            android.view.Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
+    private void applyParallax(float ox, float oy) {
+        float d = getResources().getDisplayMetrics().density;
+        float axp = 26 * d, ayp = 18 * d;
+        android.widget.ImageView b = bgView;
+        if (b != null && b.getDrawable() != null && b.getWidth() > 0 && b.getHeight() > 0) {
+            int vw = b.getWidth(), vh = b.getHeight(), iw = b.getDrawable().getIntrinsicWidth(), ih = b.getDrawable().getIntrinsicHeight();
+            if (iw > 0 && ih > 0) {
+                float sc = Math.max(Math.max(vw / (float) iw, vh / (float) ih), Math.max((vw + 2.5f * axp) / iw, (vh + 2.5f * ayp) / ih));
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setScale(sc, sc);
+                m.postTranslate((vw - iw * sc) / 2f + ox * axp, (vh - ih * sc) / 2f + oy * ayp);
+                b.setImageMatrix(m);
+            }
+        }
+        if (fgView != null) { fgView.setTranslationX(-ox * 9 * d); fgView.setTranslationY(-oy * 5 * d); }
+        if (langView != null) { langView.setTranslationX(-ox * 9 * d); langView.setTranslationY(-oy * 5 * d); }
     }
     @Override protected void onResume() {
         super.onResume();
@@ -311,9 +327,13 @@ public class LauncherActivity extends Activity {
             sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
             android.hardware.Sensor a = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
             if (a != null) { haveNeutral = false; sm.registerListener(tiltL, a, android.hardware.SensorManager.SENSOR_DELAY_GAME); }
-        } catch (Exception e) { /* sem sensor: fundo parado */ }
+        } catch (Exception e) { /* sem sensor: so a deriva lenta */ }
+        running = true; android.view.Choreographer.getInstance().postFrameCallback(frameCb);
     }
-    @Override protected void onPause() { super.onPause(); try { if (sm != null) sm.unregisterListener(tiltL); } catch (Exception e) { /* ignora */ } }
+    @Override protected void onPause() {
+        super.onPause(); running = false;
+        try { if (sm != null) sm.unregisterListener(tiltL); } catch (Exception e) { /* ignora */ }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -326,7 +346,6 @@ public class LauncherActivity extends Activity {
         android.widget.ImageView bg = new android.widget.ImageView(this);
         bg.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
         bgView = bg;
-        bg.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int bt, int ol, int ot, int or2, int ob) { applyParallax(); } });
         bg.setImageResource(R.drawable.cover);
         root.addView(bg, new android.widget.FrameLayout.LayoutParams(-1, -1));
         View shade = new View(this);
@@ -377,6 +396,7 @@ public class LauncherActivity extends Activity {
         col.addView(logBtn);
         sv.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -2));
         root.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        fgView = col;
 
         LinearLayout langs = new LinearLayout(this);
         langs.setOrientation(LinearLayout.HORIZONTAL);
@@ -392,6 +412,7 @@ public class LauncherActivity extends Activity {
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         lp.setMargins(dp(16), dp(10), 0, 0);
         root.addView(langs, lp);
+        langView = langs;
 
         sbox = new LinearLayout(this);
         sbox.setOrientation(LinearLayout.VERTICAL);
